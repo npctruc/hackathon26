@@ -6,7 +6,7 @@ Solver cho bài toán lập sơ đồ cắt vải: xếp nhiều **bộ rập ho
 ## Chạy
 
 ```bash
-python3 solver/solve.py <input.json> <output.json> [--time-limit 110] [--svg out.svg]
+python3 solver/solve.py <input.json> <output.json> [--time-limit 110] [--safe 1.03] [--svg out.svg]
 ```
 
 - Chỉ cần Python 3 stdlib. **Không cần Shapely** (nếu có Shapely thì dùng cho bước
@@ -39,23 +39,42 @@ khoảng cách mọi cặp mảnh ≥ 1 mm (STRtree), đếm bộ hoàn chỉnh,
    sang bộ tiếp. Khi 1 bộ xếp dở → thử lại bộ đó với thứ tự khác (cao nhất, rộng
    nhất, diện tích tăng dần, mảnh lỗi lên trước) — bước này cứu được nhiều bộ
    (VD set_000002: 18 → 22 bộ).
-5. **Restart**: còn thời gian thì chạy lại toàn bộ với thứ tự khác và giữ kết quả tốt nhất.
+5. **Racing thích ứng (v4)**: run đầu (thứ tự diện tích) được đo thời gian để
+   phân loại tốc độ decoder. File nhanh: đua các thứ tự nhiễu
+   `area × lognormal(0, sigma)` với seed cố định (deterministic), dừng sau 7 seed
+   không cải thiện, ngân sách mềm tối đa 60 s. File chậm: chạy suite thứ tự
+   deterministic (cao/rộng/chu vi/diện tích tăng dần) với cap chia đều phần thời
+   gian còn lại. Chỉ kéo dài ngân sách một lần khi suýt thêm được bộ tiếp theo
+   (đặt được ≥90% mảnh của bộ nữa). Luôn giữ nghiệm tốt nhất đã kiểm chứng.
+6. **Verify toàn cục**: nghiệm tốt nhất được kiểm chứng trên đa giác thật
+   (đủ bộ, trong biên, khe mọi cặp) trước khi xuất; nếu vi phạm thì thử ứng
+   viên kế tiếp hoặc cắt bỏ bộ nguyên vẹn — không bao giờ xuất bố cục vi phạm.
+   Mặc định khe an toàn SAFE = 1.03 mm; `--safe 2.03` chạy kịch bản khe 2 mm.
 
 ## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker)
 
 | file | mảnh/bộ | UB diện tích | n | tỉ lệ dùng vải | thời gian |
 |------|---------|--------------|---|----------------|-----------|
-| set_000000 | 12 | 35 | **23** | 64.1% | ~21 s |
-| set_000001 | 19 | 28 | **19** | 67.5% | ~89 s |
-| set_000002 | 26 | 32 | **22** | 68.6% | ~74 s |
-| set_000003 | 25 | 20 | **13** | 63.3% | ~60 s |
-| set_000004 | 30 | 17 | **11** | 63.5% | ~62 s |
-| set_000005 | 13 | 26 | **17** | 64.8% | ~13 s |
-| set_000006 | 14 | 20 | **12** | 59.5% | ~6 s |
-| set_000007 | 21 | 18 | **11** | 59.8% | ~19 s |
+| set_000000 | 12 | 35 | **23** | 64.1% | 31.8 s |
+| set_000001 | 19 | 28 | **19** | 67.5% | 89.5 s |
+| set_000002 | 26 | 32 | **22** | 68.6% | 63.0 s |
+| set_000003 | 25 | 20 | **13** | 63.3% | 60.3 s |
+| set_000004 | 30 | 17 | **11** | 63.5% | 75.2 s |
+| set_000005 | 13 | 26 | **17** | 64.8% | 20.0 s |
+| set_000006 | 14 | 20 | **12** | 59.5% | 9.4 s |
+| set_000007 | 21 | 18 | **12** | 65.3% | 41.1 s |
 
-Trung bình tỉ lệ dùng vải ~64%, tất cả đều 0 lỗi khi kiểm bằng checker độc lập,
-tất cả đều xong trong giới hạn 110 s/bộ. Output đã kiểm chứng nằm ở `results/`.
+Tổng 129 bộ trên 8 file (bản v1: 128 bộ; racing seed cố định cứu thêm 1 bộ ở
+set_000007). Tất cả đều đạt kiểm chứng độc lập (đủ bộ, trong biên, khe nhỏ
+nhất thật 1.030–1.035 mm), xong trong giới hạn 110 s/bộ. Output đã kiểm
+chứng nằm ở `results/`. Đây là benchmark 8 file train đầu, chưa chạy toàn bộ
+1000 file.
+
+Kịch bản khe 2 mm (`--safe 2.03`, thử 4 file): set_000000 giữ 23 bộ,
+set_000002 còn 21, set_000005 còn 16, set_000007 còn 11 — khe 2 mm tốn
+khoảng 1 bộ/file. Đề thi ghi g = 1 mm nhưng buổi giải thích đề có nhắc
+2 mm; đội đã soạn câu hỏi BTC (`docs/cau-hoi-btc.md`) và giữ SAFE = 1.03 mm
+theo đề thi cho tới khi có xác nhận chính thức.
 
 Nhận xét: mảnh train gần lồi (44% gần như lồi hoàn toàn, không có hình tròn trong
 1000 file train) nên hull là xấp xỉ tốt; mảnh dài/mỏng (dài trung vị 171 mm, ngắn 69 mm)

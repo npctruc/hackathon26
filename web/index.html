@@ -283,10 +283,12 @@
       </section>
 
       <section class="card" aria-labelledby="bench-title">
-        <h2 id="bench-title">Hiệu suất bộ giải trên tập huấn luyện <span class="badge">số liệu v1</span></h2>
-        <p class="hint">Kết quả 8 file train đầu tiên của bộ giải v1, đã kiểm chứng bằng bộ kiểm tra
-           độc lập (checker): cả 8 bố trí đều <strong>0 lỗi</strong> về biến đổi cứng, biên vải,
-           khe hở ≥ 1 mm và tính đủ bộ. Bảng này sẽ được cập nhật khi có số liệu bộ giải v2.</p>
+        <h2 id="bench-title">Hiệu suất bộ giải trên tập huấn luyện <span class="badge">số liệu v4</span></h2>
+        <p class="hint">Kết quả 8 file train đầu tiên của bộ giải v4 (racing thứ tự deterministic +
+           thứ tự nhiễu seed cố định, ngân sách thích ứng theo tốc độ decoder, verify toàn cục
+           trên đa giác thật trước khi xuất, SAFE = 1,03 mm), đã kiểm chứng độc lập: cả 8 bố trí
+           đều <strong>0 lỗi</strong> về biến đổi cứng, biên vải, khe hở ≥ 1 mm (khe nhỏ nhất đo
+           được 1,030–1,035 mm) và tính đủ bộ. Tổng 129 bộ, hơn bản v1 một bộ.</p>
         <div class="table-scroll">
           <table>
             <thead>
@@ -301,16 +303,17 @@
             <tbody id="bench-body"></tbody>
             <tfoot>
               <tr>
-                <td><strong>Trung bình 8 file</strong></td>
-                <td><strong>16,0</strong></td>
-                <td><strong>63,9%</strong></td>
-                <td><strong>~43 s</strong></td>
+                <td><strong>Trung bình 8 file (tổng 129 bộ)</strong></td>
+                <td><strong>16,1</strong></td>
+                <td><strong>64,6%</strong></td>
+                <td><strong>~49 s</strong></td>
                 <td><span class="badge">0 lỗi</span></td>
               </tr>
             </tfoot>
           </table>
         </div>
-        <p class="note">Thời gian chạy đo trên máy phát triển của nhóm, giới hạn đề thi là 120 s/bộ test.
+        <p class="note">Thời gian chạy đo trên máy phát triển của nhóm với giới hạn nội bộ 110 s/file,
+           giới hạn đề thi là 120 s/bộ test. Đây là benchmark 8 file train đầu, chưa phải toàn bộ 1.000 file.
            WA của mỗi file bằng 9.000.000 − n × A<sub>bộ</sub> (mm²); cùng số bộ n thì WA bằng nhau
            và thứ hạng xét theo thời gian chạy.</p>
       </section>
@@ -325,16 +328,16 @@
 
 <script>
 "use strict";
-/* ================= Dữ liệu benchmark v1 (8 file train đầu) ================= */
-var BENCHMARK_V1 = [
-  { file:"set_000000", n:23, util:64.1, time:21 },
-  { file:"set_000001", n:19, util:67.5, time:89 },
-  { file:"set_000002", n:22, util:68.6, time:74 },
-  { file:"set_000003", n:13, util:63.3, time:60 },
-  { file:"set_000004", n:11, util:63.5, time:62 },
-  { file:"set_000005", n:17, util:64.8, time:13 },
-  { file:"set_000006", n:12, util:59.5, time:6  },
-  { file:"set_000007", n:11, util:59.8, time:19 }
+/* ================= Dữ liệu benchmark v4 (8 file train đầu) ================= */
+var BENCHMARK_V4 = [
+  { file:"set_000000", n:23, util:64.1, time:31.8 },
+  { file:"set_000001", n:19, util:67.5, time:89.5 },
+  { file:"set_000002", n:22, util:68.6, time:63.0 },
+  { file:"set_000003", n:13, util:63.3, time:60.3 },
+  { file:"set_000004", n:11, util:63.5, time:75.2 },
+  { file:"set_000005", n:17, util:64.8, time:20.0 },
+  { file:"set_000006", n:12, util:59.5, time:9.4  },
+  { file:"set_000007", n:12, util:65.3, time:41.1 }
 ];
 
 /* Bảng màu phân loại (đủ tương phản, lặp lại khi vượt số màu) */
@@ -857,9 +860,10 @@ $("btn-download").addEventListener("click", function(){
 /* ================= Bảng benchmark ================= */
 (function renderBenchmark(){
   var body = $("bench-body");
-  BENCHMARK_V1.forEach(function(row){
+  BENCHMARK_V4.forEach(function(row){
     var tr = document.createElement("tr");
-    [row.file + ".json", String(row.n), fmtPct(row.util), "~" + row.time + " s"].forEach(function(text){
+    [row.file + ".json", String(row.n), fmtPct(row.util),
+     "~" + String(row.time.toFixed(1)).replace(".", ",") + " s"].forEach(function(text){
       var td = document.createElement("td");
       td.textContent = text;
       tr.appendChild(td);
