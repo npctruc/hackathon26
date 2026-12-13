@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sơ đồ cắt vải — IT Hackathon 2026</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --surface:#ffffff; --surface-2:#eef2f5;
+    --text:#17212b; --muted:#5b6b7a; --border:#d8e0e7;
+    --accent:#0f6f6a; --accent-dark:#0a524e; --accent-soft:#e2f1ef;
+    --warn-bg:#fff6e5; --warn-border:#e8c87a; --warn-text:#6b4e00;
+    --error-bg:#fdecec; --error-border:#e5a3a3; --error-text:#7a1f1f;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(23,33,43,.06),0 8px 24px rgba(23,33,43,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    line-height:1.5; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:28px 20px 48px}
+
+  header.hero{
+    background:linear-gradient(135deg,#0d3f4a 0%,#0f6f6a 100%);
+    color:#fff;border-radius:18px;padding:28px 32px;box-shadow:var(--shadow);
+  }
+  header.hero .kicker{
+    font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:#bfe3df;margin:0 0 8px;
+  }
+  header.hero h1{margin:0 0 8px;font-size:30px;line-height:1.2;font-weight:750}
+  header.hero p{margin:0;max-width:820px;color:#e6f3f1;font-size:15px}
+  header.hero .specs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  header.hero .spec{
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);
+    border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;
+  }
+
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:20px;margin-top:20px;align-items:start}
+  @media (max-width:960px){.grid{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;
+  }
+  .card h2{margin:0 0 6px;font-size:17px;font-weight:720}
+  .card .hint{margin:0 0 14px;color:var(--muted);font-size:13.5px}
+  .card + .card{margin-top:20px}
+
+  .dropzone{
+    border:1.5px dashed #a9bcc9;border-radius:12px;background:var(--surface-2);
+    padding:14px;margin-bottom:12px;transition:border-color .15s,background .15s;
+  }
+  .dropzone.drag-over{border-color:var(--accent);background:var(--accent-soft)}
+  .dropzone .dz-title{font-weight:700;font-size:14px;margin:0 0 2px}
+  .dropzone .dz-desc{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+  .dropzone .dz-file{
+    font-size:12.5px;color:var(--accent-dark);font-weight:600;
+    word-break:break-all;margin:8px 0 0;display:none;
+  }
+  .dropzone .dz-file.show{display:block}
+
+  button,.btn{
+    appearance:none;border:1px solid var(--border);background:var(--surface);
+    color:var(--text);border-radius:9px;padding:8px 14px;font-size:13.5px;
+    font-weight:620;cursor:pointer;font-family:inherit;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  button:hover{border-color:#a9bcc9;background:var(--surface-2)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .btn-row{display:flex;flex-wrap:wrap;gap:8px}
+
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:8px 12px;background:var(--surface)}
+  .seg button.active{background:var(--accent);color:#fff}
+  .seg button + button{border-left:1px solid var(--border)}
+
+  .field-label{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
+  .field-label:first-of-type{margin-top:4px}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+  .stat .stat-label{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .stat .stat-value{font-size:24px;font-weight:760;line-height:1.25;margin-top:2px}
+  .stat .stat-sub{font-size:12px;color:var(--muted)}
+  .stat.wide{grid-column:1 / -1}
+  .note{font-size:12.5px;color:var(--muted);margin:12px 0 0}
+
+  .msg{display:none;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
+  .msg.show{display:block}
+  .msg.warn{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text)}
+  .msg.error{background:var(--error-bg);border:1px solid var(--error-border);color:var(--error-text)}
+  .msg.ok{background:var(--accent-soft);border:1px solid #a8d4cf;color:var(--accent-dark)}
+
+  .canvas-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .canvas-head h2{margin:0}
+  .canvas-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .canvas-tools .zoom-label{font-size:12.5px;color:var(--muted);min-width:52px;text-align:center}
+
+  .svg-frame{
+    position:relative;border:1px solid var(--border);border-radius:12px;
+    background:
+      repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(23,33,43,.035) 40px),
+      repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(23,33,43,.035) 40px),
+      #fbfcfd;
+    overflow:hidden;
+  }
+  .svg-frame.drag-over{outline:2px dashed var(--accent);outline-offset:-8px}
+  svg#board{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+  svg#board.panning{cursor:grabbing}
+  svg#board .piece{stroke:rgba(23,33,43,.55);stroke-width:2;vector-effect:non-scaling-stroke}
+  svg#board .piece:hover{stroke:#17212b;stroke-width:3}
+  .empty-state{
+    position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;
+    align-items:center;justify-content:center;text-align:center;padding:24px;
+    color:var(--muted);pointer-events:none;
+  }
+  .empty-state strong{color:var(--text);font-size:16px}
+  .empty-state span{font-size:13.5px;max-width:460px}
+  .axis-note{font-size:12px;color:var(--muted);margin:10px 2px 0}
+
+  #tooltip{
+    position:fixed;z-index:50;pointer-events:none;display:none;
+    background:rgba(23,33,43,.94);color:#fff;border-radius:8px;
+    padding:7px 10px;font-size:12.5px;line-height:1.45;box-shadow:var(--shadow);
+    max-width:280px;
+  }
+  #tooltip .tt-title{font-weight:720}
+
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px}
+  .legend .item{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+  .legend .swatch{width:14px;height:14px;border-radius:4px;border:1px solid rgba(23,33,43,.35)}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--border)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{
+    font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+    border-bottom:2px solid var(--border);white-space:nowrap;
+  }
+  tbody tr:hover{background:var(--surface-2)}
+  tbody td{font-variant-numeric:tabular-nums}
+  .table-scroll{overflow-x:auto}
+  .badge{
+    display:inline-block;background:var(--accent-soft);color:var(--accent-dark);
+    border:1px solid #a8d4cf;border-radius:999px;padding:1px 9px;
+    font-size:11.5px;font-weight:700;white-space:nowrap;
+  }
+  footer{margin-top:24px;color:var(--muted);font-size:12.5px;text-align:center}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (max-width:560px){
+    .wrap{padding:16px 12px 36px}
+    header.hero{padding:22px 20px}
+    header.hero h1{font-size:24px}
+    .stats{grid-template-columns:1fr 1fr}
+    .stat .stat-value{font-size:20px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="kicker">IT Hackathon 2026 · Vòng loại</p>
+    <h1>Sơ đồ cắt vải — xếp mảnh rập tối ưu</h1>
+    <p>Trực quan hóa bố trí của bộ giải: nạp file đầu vào và file bố trí (placement JSON)
+       để xem sơ đồ cắt, số bộ hoàn chỉnh, tỉ lệ sử dụng vải và diện tích vải thừa (WA).
+       Toàn bộ xử lý chạy ngay trong trình duyệt, không gửi dữ liệu đi đâu.</p>
+    <div class="specs">
+      <span class="spec">Vải 6000 × 1500 mm</span>
+      <span class="spec">Khe cắt ≥ 1 mm</span>
+      <span class="spec">Xoay tự do, không lật</span>
+      <span class="spec">Giới hạn 2 phút / bộ test</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- ===== Cột trái: nạp dữ liệu + số liệu ===== -->
+    <div>
+      <section class="card" aria-labelledby="load-title">
+        <h2 id="load-title">Nạp dữ liệu</h2>
+        <p class="hint">Chọn file hoặc kéo-thả file JSON vào từng ô, hoặc thả cả hai file
+           vào vùng sơ đồ — trang tự nhận diện loại file theo nội dung.</p>
+
+        <div class="dropzone" id="dz-input">
+          <p class="dz-title">1 · File đầu vào (dataset)</p>
+          <p class="dz-desc">Định dạng <code>{"L":6000,"W":1500,"pieces":[...]}</code> — cần để tính diện tích một bộ, tỉ lệ sử dụng vải và WA.</p>
+          <button type="button" id="btn-input">Chọn file đầu vào…</button>
+          <input class="sr-only" type="file" id="file-input" accept=".json,application/json">
+          <p class="dz-file" id="name-input"></p>
+        </div>
+
+        <div class="dropzone" id="dz-placement">
+          <p class="dz-title">2 · File bố trí (placement)</p>
+          <p class="dz-desc">Định dạng <code>{"placements":[{"set_id":1,"piece_id":"…","vertices":[[x,y],…]}]}</code>; hình tròn dùng <code>"center":[x,y]</code>.</p>
+          <button type="button" id="btn-placement">Chọn file bố trí…</button>
+          <input class="sr-only" type="file" id="file-placement" accept=".json,application/json">
+          <p class="dz-file" id="name-placement"></p>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="btn-sample">Xem dữ liệu mẫu</button>
+          <button type="button" id="btn-clear">Xóa dữ liệu</button>
+        </div>
+        <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="card" aria-labelledby="stats-title">
+        <h2 id="stats-title">Số liệu bố trí</h2>
+        <p class="hint" id="stats-hint">Chưa nạp bố trí. Số liệu sẽ hiện ở đây sau khi nạp file placement.</p>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-label">Số bộ (n)</div>
+            <div class="stat-value" id="st-n">—</div>
+            <div class="stat-sub" id="st-n-sub">theo set_id trong bố trí</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Tổng số mảnh</div>
+            <div class="stat-value" id="st-pieces">—</div>
+            <div class="stat-sub" id="st-pieces-sub">mảnh đã đặt trên vải</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Tỉ lệ sử dụng vải</div>
+            <div class="stat-value" id="st-util">—</div>
+            <div class="stat-sub">n × A<sub>bộ</sub> / (L × W)</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Diện tích vải thừa WA</div>
+            <div class="stat-value" id="st-wa">—</div>
+            <div class="stat-sub" id="st-wa-sub">mm² · L × W − n × A<sub>bộ</sub></div>
+          </div>
+          <div class="stat wide">
+            <div class="stat-label">Kích thước vải</div>
+            <div class="stat-value" id="st-fabric" style="font-size:19px">6000 × 1500 mm</div>
+            <div class="stat-sub" id="st-fabric-sub">mặc định theo đề thi; cập nhật khi nạp file đầu vào</div>
+          </div>
+        </div>
+        <p class="note" id="stats-note">Tỉ lệ sử dụng vải và WA chỉ tính được khi đã nạp file đầu vào
+           (cần diện tích từng loại mảnh và số lượng mỗi bộ). Trang này chỉ minh họa và thống kê,
+           không thay thế bộ kiểm tra độc lập (checker) về khe hở, biên vải và tính đủ bộ.</p>
+      </section>
+    </div>
+
+    <!-- ===== Cột phải: sơ đồ ===== -->
+    <div>
+      <section class="card" aria-labelledby="board-title">
+        <div class="canvas-head">
+          <h2 id="board-title">Sơ đồ cắt</h2>
+          <div class="canvas-tools">
+            <span class="field-label" style="margin:0">Tô màu theo</span>
+            <span class="seg" role="group" aria-label="Tô màu theo">
+              <button type="button" id="color-set" class="active">Bộ (set)</button>
+              <button type="button" id="color-piece">Loại mảnh</button>
+            </span>
+            <button type="button" id="zoom-out" aria-label="Thu nhỏ">−</button>
+            <span class="zoom-label" id="zoom-label">100%</span>
+            <button type="button" id="zoom-in" aria-label="Phóng to">+</button>
+            <button type="button" id="zoom-fit">Vừa khung</button>
+            <button type="button" id="btn-download" class="primary" disabled>Tải SVG</button>
+          </div>
+        </div>
+
+        <div class="svg-frame" id="svg-frame">
+          <svg id="board" viewBox="0 0 6000 1500" role="img"
+               aria-label="Sơ đồ cắt vải 6000 nhân 1500 milimét"></svg>
+          <div class="empty-state" id="empty-state">
+            <strong>Chưa có bố trí để vẽ</strong>
+            <span>Nạp file bố trí ở cột bên trái, kéo-thả file JSON vào đây,
+                  hoặc bấm “Xem dữ liệu mẫu” để xem cách trang hoạt động.</span>
+          </div>
+        </div>
+        <p class="axis-note">Quy ước trục theo đề thi: gốc (0, 0) ở góc dưới-trái, trục x theo chiều dài L,
+           trục y theo chiều rộng W (trang đã lật trục y khi vẽ SVG). Cuộn chuột để phóng to/thu nhỏ,
+           kéo để di chuyển khung nhìn, di chuột lên mảnh để xem thông tin.</p>
+        <div class="legend" id="legend" aria-label="Chú thích màu"></div>
+      </section>
+
+      <section class="card" aria-labelledby="bench-title">
+        <h2 id="bench-title">Hiệu suất bộ giải trên tập huấn luyện <span class="badge">số liệu v1</span></h2>
+        <p class="hint">Kết quả 8 file train đầu tiên của bộ giải v1, đã kiểm chứng bằng bộ kiểm tra
+           độc lập (checker): cả 8 bố trí đều <strong>0 lỗi</strong> về biến đổi cứng, biên vải,
+           khe hở ≥ 1 mm và tính đủ bộ. Bảng này sẽ được cập nhật khi có số liệu bộ giải v2.</p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>File train</th>
+                <th>Số bộ n</th>
+                <th>Tỉ lệ sử dụng vải</th>
+                <th>Thời gian chạy</th>
+                <th>Checker</th>
+              </tr>
+            </thead>
+            <tbody id="bench-body"></tbody>
+            <tfoot>
+              <tr>
+                <td><strong>Trung bình 8 file</strong></td>
+                <td><strong>16,0</strong></td>
+                <td><strong>63,9%</strong></td>
+                <td><strong>~43 s</strong></td>
+                <td><span class="badge">0 lỗi</span></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="note">Thời gian chạy đo trên máy phát triển của nhóm, giới hạn đề thi là 120 s/bộ test.
+           WA của mỗi file bằng 9.000.000 − n × A<sub>bộ</sub> (mm²); cùng số bộ n thì WA bằng nhau
+           và thứ hạng xét theo thời gian chạy.</p>
+      </section>
+    </div>
+  </div>
+
+  <footer>IT Hackathon 2026 · Đề tài tối ưu hóa sơ đồ cắt vải bằng thuật toán xếp đa giác bất quy tắc có xoay tự do ·
+    Trang minh họa tĩnh, chạy hoàn toàn phía trình duyệt.</footer>
+</div>
+
+<div id="tooltip" role="tooltip"></div>
+
+<script>
+"use strict";
+/* ================= Dữ liệu benchmark v1 (8 file train đầu) ================= */
+var BENCHMARK_V1 = [
+  { file:"set_000000", n:23, util:64.1, time:21 },
+  { file:"set_000001", n:19, util:67.5, time:89 },
+  { file:"set_000002", n:22, util:68.6, time:74 },
+  { file:"set_000003", n:13, util:63.3, time:60 },
+  { file:"set_000004", n:11, util:63.5, time:62 },
+  { file:"set_000005", n:17, util:64.8, time:13 },
+  { file:"set_000006", n:12, util:59.5, time:6  },
+  { file:"set_000007", n:11, util:59.8, time:19 }
+];
+
+/* Bảng màu phân loại (đủ tương phản, lặp lại khi vượt số màu) */
+var PALETTE = [
+  "#4e79a7","#f28e2b","#e15759","#76b7b2","#59a14f","#edc948","#b07aa1","#ff9da7",
+  "#9c755f","#bab0ac","#2f7f8f","#d95f02","#7570b3","#e7298a","#66a61e","#e6ab02",
+  "#a6761d","#666666","#1b9e77","#386cb0"
+];
+
+var state = {
+  input: null,          // {L,W,pieces:[...]}
+  inputName: "",
+  placement: null,      // {placements:[...]}
+  placementName: "",
+  colorMode: "set",     // "set" | "piece"
+  view: null            // {x,y,w,h} viewBox hiện tại
+};
+
+var $ = function(id){ return document.getElementById(id); };
+var svg = $("board");
+
+/* ================= Hình học thuần ================= */
+function polygonArea(vertices){
+  var sum = 0;
+  for (var i = 0; i < vertices.length; i++){
+    var a = vertices[i], b = vertices[(i + 1) % vertices.length];
+    sum += a[0] * b[1] - b[0] * a[1];
+  }
+  return Math.abs(sum) / 2;
+}
+function pieceTypeArea(piece){
+  if (typeof piece.radius === "number") return Math.PI * piece.radius * piece.radius;
+  if (Array.isArray(piece.vertices)) return polygonArea(piece.vertices);
+  return 0;
+}
+/* Diện tích một bộ hoàn chỉnh A_bộ từ file đầu vào; null nếu không tính được */
+function setArea(input){
+  if (!input || !Array.isArray(input.pieces) || input.pieces.length === 0) return null;
+  var total = 0;
+  for (var i = 0; i < input.pieces.length; i++){
+    var p = input.pieces[i];
+    var qty = (typeof p.quantity === "number") ? p.quantity : 1;
+    total += pieceTypeArea(p) * qty;
+  }
+  return total > 0 ? total : null;
+}
+function distinctSetIds(placements){
+  var seen = {}, list = [];
+  placements.forEach(function(pl){
+    var key = String(pl.set_id);
+    if (!seen[key]){ seen[key] = true; list.push(pl.set_id); }
+  });
+  return list;
+}
+/* Số bộ đủ mọi loại mảnh đúng số lượng (chỉ khi có file đầu vào) */
+function completeSetCount(input, placements){
+  if (!input || !Array.isArray(input.pieces)) return null;
+  var need = {};
+  input.pieces.forEach(function(p){ need[String(p.id)] = p.quantity || 1; });
+  var bySet = {};
+  placements.forEach(function(pl){
+    var sid = String(pl.set_id);
+    if (!bySet[sid]) bySet[sid] = {};
+    var pid = String(pl.piece_id);
+    bySet[sid][pid] = (bySet[sid][pid] || 0) + 1;
+  });
+  var complete = 0;
+  Object.keys(bySet).forEach(function(sid){
+    var counts = bySet[sid], ok = true;
+    Object.keys(need).forEach(function(pid){
+      if (counts[pid] !== need[pid]) ok = false;
+    });
+    Object.keys(counts).forEach(function(pid){
+      if (!(pid in need)) ok = false;
+    });
+    if (ok) complete++;
+  });
+  return complete;
+}
+function fabricSize(){
+  if (state.input && state.input.L > 0 && state.input.W > 0)
+    return { L: state.input.L, W: state.input.W };
+  return { L: 6000, W: 1500 };
+}
+function radiusOf(pieceId){
+  if (!state.input || !Array.isArray(state.input.pieces)) return null;
+  for (var i = 0; i < state.input.pieces.length; i++){
+    var p = state.input.pieces[i];
+    if (String(p.id) === String(pieceId) && typeof p.radius === "number") return p.radius;
+  }
+  return null;
+}
+
+/* ================= Định dạng số tiếng Việt ================= */
+function fmtInt(x){ return Math.round(x).toLocaleString("vi-VN"); }
+function fmtPct(x){ return x.toFixed(1).replace(".", ",") + "%"; }
+
+/* ================= Thông báo ================= */
+function showMsg(text, kind){
+  var el = $("msg");
+  el.textContent = text;
+  el.className = "msg show " + (kind || "ok");
+}
+function hideMsg(){ $("msg").className = "msg"; }
+
+/* ================= Đọc file ================= */
+function classify(data){
+  if (data && Array.isArray(data.placements)) return "placement";
+  if (data && Array.isArray(data.pieces)) return "input";
+  return null;
+}
+function applyData(kind, data, name){
+  if (kind === "input"){
+    state.input = data; state.inputName = name;
+    var el = $("name-input");
+    el.textContent = "Đã nạp: " + name + " (" + data.pieces.length + " loại mảnh, vải " +
+      data.L + " × " + data.W + " mm)";
+    el.className = "dz-file show";
+  } else {
+    state.placement = data; state.placementName = name;
+    var el2 = $("name-placement");
+    el2.textContent = "Đã nạp: " + name + " (" + data.placements.length + " mảnh đã đặt)";
+    el2.className = "dz-file show";
+  }
+  resetView();
+  render();
+}
+function readFile(file, expectedKind){
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    var data;
+    try { data = JSON.parse(String(reader.result)); }
+    catch (e){
+      showMsg("Không đọc được “" + file.name + "”: file không phải JSON hợp lệ (" + e.message + ").", "error");
+      return;
+    }
+    var kind = classify(data);
+    if (!kind){
+      showMsg("“" + file.name + "” không đúng định dạng: cần có mảng \"pieces\" (file đầu vào) " +
+              "hoặc mảng \"placements\" (file bố trí).", "error");
+      return;
+    }
+    if (expectedKind && kind !== expectedKind){
+      showMsg("“" + file.name + "” trông giống " +
+        (kind === "input" ? "file đầu vào" : "file bố trí") +
+        " nên trang đã nạp vào đúng ô tương ứng.", "warn");
+    } else {
+      showMsg("Đã nạp " + file.name + ".", "ok");
+    }
+    applyData(kind, data, file.name);
+  };
+  reader.onerror = function(){
+    showMsg("Không đọc được file “" + file.name + "”.", "error");
+  };
+  reader.readAsText(file);
+}
+function bindPicker(buttonId, inputId, kind){
+  $(buttonId).addEventListener("click", function(){ $(inputId).click(); });
+  $(inputId).addEventListener("change", function(ev){
+    if (ev.target.files && ev.target.files[0]) readFile(ev.target.files[0], kind);
+    ev.target.value = "";
+  });
+}
+bindPicker("btn-input", "file-input", "input");
+bindPicker("btn-placement", "file-placement", "placement");
+
+/* Kéo-thả: từng ô + toàn bộ vùng sơ đồ (tự nhận diện loại file) */
+function bindDrop(el, kind){
+  ["dragenter","dragover"].forEach(function(evt){
+    el.addEventListener(evt, function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      el.classList.add("drag-over");
+    });
+  });
+  ["dragleave","drop"].forEach(function(evt){
+    el.addEventListener(evt, function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      el.classList.remove("drag-over");
+    });
+  });
+  el.addEventListener("drop", function(ev){
+    var files = ev.dataTransfer && ev.dataTransfer.files;
+    if (!files || files.length === 0) return;
+    for (var i = 0; i < files.length; i++) readFile(files[i], kind);
+  });
+}
+bindDrop($("dz-input"), "input");
+bindDrop($("dz-placement"), "placement");
+bindDrop($("svg-frame"), null);
+["dragover","drop"].forEach(function(evt){
+  window.addEventListener(evt, function(ev){ ev.preventDefault(); });
+});
+
+/* ================= Dữ liệu mẫu (chỉ để xem giao diện) ================= */
+$("btn-sample").addEventListener("click", function(){
+  /* Mẫu tự chứa, khớp số lượng: mỗi bộ 1 thân trước + 1 thân sau + 1 cổ áo tròn */
+  var pieces = [
+    { id:"than-truoc", quantity:1, vertices:[[0,0],[520,0],[560,300],[430,640],[90,640],[0,300]] },
+    { id:"than-sau",   quantity:1, vertices:[[0,0],[500,0],[540,320],[410,620],[80,620],[0,320]] },
+    { id:"co-ao",      quantity:1, radius:110 }
+  ];
+  var placements = [], setId = 0;
+  for (var col = 0; col < 3; col++){
+    for (var row = 0; row < 2; row++){
+      setId++;
+      var ox = 140 + col * 1950, oy = 110 + row * 730;
+      placements.push({ set_id:setId, piece_id:"than-truoc",
+        vertices: pieces[0].vertices.map(function(v){ return [v[0] + ox, v[1] + oy]; }) });
+      placements.push({ set_id:setId, piece_id:"than-sau",
+        vertices: pieces[1].vertices.map(function(v){ return [v[0] + ox + 640, v[1] + oy]; }) });
+      placements.push({ set_id:setId, piece_id:"co-ao", center:[ox + 1420, oy + 320] });
+    }
+  }
+  showMsg("Đang xem dữ liệu mẫu minh họa giao diện (không phải kết quả của bộ giải). " +
+          "Nạp file thật để xem sơ đồ và số liệu chính thức.", "warn");
+  applyData("input", { L:6000, W:1500, pieces:pieces }, "mẫu minh họa (input)");
+  applyData("placement", { placements:placements }, "mẫu minh họa (placement)");
+});
+$("btn-clear").addEventListener("click", function(){
+  state.input = null; state.placement = null;
+  state.inputName = ""; state.placementName = "";
+  $("name-input").className = "dz-file";
+  $("name-placement").className = "dz-file";
+  hideMsg();
+  resetView();
+  render();
+});
+
+/* ================= Tô màu ================= */
+function colorMapFor(keys){
+  var sorted = keys.slice().sort(function(a, b){
+    var na = Number(a), nb = Number(b);
+    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+    return String(a) < String(b) ? -1 : 1;
+  });
+  var map = {};
+  sorted.forEach(function(k, i){ map[String(k)] = PALETTE[i % PALETTE.length]; });
+  return { map: map, keys: sorted };
+}
+
+/* ================= Vẽ SVG ================= */
+var SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs){
+  var node = document.createElementNS(SVGNS, tag);
+  Object.keys(attrs || {}).forEach(function(k){ node.setAttribute(k, attrs[k]); });
+  return node;
+}
+function resetView(){
+  var f = fabricSize();
+  state.view = { x: -80, y: -80, w: f.L + 160, h: f.W + 160 };
+  applyView();
+}
+function applyView(){
+  if (!state.view) return;
+  var v = state.view;
+  svg.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
+  var f = fabricSize();
+  var pct = Math.round((f.L + 160) / v.w * 100);
+  $("zoom-label").textContent = pct + "%";
+}
+function render(){
+  var f = fabricSize(), L = f.L, W = f.W;
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  /* Nền vải + viền */
+  svg.appendChild(el("rect", { x:0, y:0, width:L, height:W, fill:"#ffffff",
+    stroke:"#17212b", "stroke-width":3, "vector-effect":"non-scaling-stroke" }));
+  /* Lưới 500 mm */
+  var grid = el("g", { stroke:"rgba(23,33,43,.08)", "stroke-width":1,
+    "vector-effect":"non-scaling-stroke" });
+  for (var gx = 500; gx < L; gx += 500)
+    grid.appendChild(el("line", { x1:gx, y1:0, x2:gx, y2:W }));
+  for (var gy = 500; gy < W; gy += 500)
+    grid.appendChild(el("line", { x1:0, y1:gy, x2:L, y2:gy }));
+  svg.appendChild(grid);
+  /* Nhãn kích thước */
+  var label = el("text", { x:L, y:-24, "text-anchor":"end",
+    "font-size":52, fill:"#5b6b7a", "font-family":"inherit" });
+  label.textContent = L + " × " + W + " mm";
+  svg.appendChild(label);
+  var origin = el("text", { x:0, y:W + 64, "font-size":52, fill:"#5b6b7a",
+    "font-family":"inherit" });
+  origin.textContent = "(0, 0)";
+  svg.appendChild(origin);
+
+  var placements = state.placement ? state.placement.placements : [];
+  $("empty-state").style.display = placements.length ? "none" : "flex";
+  $("btn-download").disabled = placements.length === 0;
+
+  if (placements.length){
+    var keys = state.colorMode === "set"
+      ? distinctSetIds(placements)
+      : placements.map(function(pl){ return pl.piece_id; })
+          .filter(function(v, i, a){ return a.indexOf(v) === i; });
+    var colors = colorMapFor(keys);
+    var group = el("g", {});
+    placements.forEach(function(pl){
+      var key = state.colorMode === "set" ? String(pl.set_id) : String(pl.piece_id);
+      var fill = colors.map[key] || "#999999";
+      var shape = null;
+      if (Array.isArray(pl.vertices) && pl.vertices.length >= 3){
+        /* Lật trục y: y_svg = W - y_đề */
+        var pts = pl.vertices.map(function(v){
+          return v[0].toFixed(2) + "," + (W - v[1]).toFixed(2);
+        }).join(" ");
+        shape = el("polygon", { points:pts, fill:fill, "fill-opacity":0.78, "class":"piece" });
+      } else if (Array.isArray(pl.center)){
+        var r = radiusOf(pl.piece_id);
+        shape = el("circle", { cx:pl.center[0], cy:W - pl.center[1],
+          r:(r === null ? 40 : r), fill:fill, "fill-opacity":0.78, "class":"piece" });
+        if (r === null) shape.setAttribute("stroke-dasharray", "8 6");
+      }
+      if (!shape) return;
+      shape.dataset.setId = pl.set_id;
+      shape.dataset.pieceId = pl.piece_id;
+      shape.addEventListener("mousemove", onPieceHover);
+      shape.addEventListener("mouseleave", hideTooltip);
+      group.appendChild(shape);
+    });
+    svg.appendChild(group);
+    renderLegend(colors, state.colorMode);
+  } else {
+    $("legend").innerHTML = "";
+  }
+  renderStats(L, W, placements);
+  applyView();
+}
+function renderLegend(colors, mode){
+  var box = $("legend");
+  box.innerHTML = "";
+  var title = document.createElement("span");
+  title.className = "item";
+  title.style.fontWeight = "700";
+  title.textContent = mode === "set" ? "Màu theo bộ:" : "Màu theo loại mảnh:";
+  box.appendChild(title);
+  var MAX = 24;
+  colors.keys.slice(0, MAX).forEach(function(k){
+    var item = document.createElement("span");
+    item.className = "item";
+    var sw = document.createElement("span");
+    sw.className = "swatch";
+    sw.style.background = colors.map[String(k)];
+    item.appendChild(sw);
+    item.appendChild(document.createTextNode(
+      mode === "set" ? "Bộ " + k : String(k)));
+    box.appendChild(item);
+  });
+  if (colors.keys.length > MAX){
+    var more = document.createElement("span");
+    more.className = "item";
+    more.textContent = "… và " + (colors.keys.length - MAX) + " mục nữa (màu lặp lại)";
+    box.appendChild(more);
+  }
+}
+
+/* ================= Panel số liệu ================= */
+function renderStats(L, W, placements){
+  $("st-fabric").textContent = fmtInt(L) + " × " + fmtInt(W) + " mm";
+  $("st-fabric-sub").textContent = state.input
+    ? "theo file đầu vào đã nạp"
+    : "mặc định theo đề thi; cập nhật khi nạp file đầu vào";
+
+  if (!placements.length){
+    $("st-n").textContent = "—";
+    $("st-n-sub").textContent = "theo set_id trong bố trí";
+    $("st-pieces").textContent = "—";
+    $("st-pieces-sub").textContent = "mảnh đã đặt trên vải";
+    $("st-util").textContent = "—";
+    $("st-wa").textContent = "—";
+    $("st-wa-sub").innerHTML = "mm² · L × W − n × A<sub>bộ</sub>";
+    $("stats-hint").textContent =
+      "Chưa nạp bố trí. Số liệu sẽ hiện ở đây sau khi nạp file placement.";
+    return;
+  }
+  var n = distinctSetIds(placements).length;
+  $("st-n").textContent = fmtInt(n);
+  var complete = completeSetCount(state.input, placements);
+  $("st-n-sub").textContent = complete === null
+    ? "bộ theo set_id (nạp file đầu vào để kiểm tra tính đủ bộ)"
+    : "bộ theo set_id · " + fmtInt(complete) + " bộ đủ mọi loại mảnh đúng số lượng";
+  $("st-pieces").textContent = fmtInt(placements.length);
+  $("st-pieces-sub").textContent = n > 0
+    ? "trung bình " + (placements.length / n).toFixed(1).replace(".", ",") + " mảnh/bộ"
+    : "mảnh đã đặt trên vải";
+  $("stats-hint").textContent = state.placementName
+    ? "Đang xem: " + state.placementName
+    : "Số liệu của bố trí đang xem.";
+
+  var aSet = setArea(state.input);
+  if (aSet === null){
+    $("st-util").textContent = "—";
+    $("st-wa").textContent = "—";
+    $("st-wa-sub").textContent =
+      "chưa tính được: cần nạp file đầu vào để biết diện tích một bộ";
+  } else {
+    var fabricArea = L * W;
+    var util = n * aSet / fabricArea * 100;
+    var wa = fabricArea - n * aSet;
+    $("st-util").textContent = fmtPct(util);
+    $("st-wa").textContent = fmtInt(wa);
+    $("st-wa-sub").innerHTML =
+      "mm² · A<sub>bộ</sub> = " + fmtInt(aSet) + " mm²";
+  }
+}
+
+/* ================= Tooltip ================= */
+var tooltip = $("tooltip");
+function onPieceHover(ev){
+  var pl = ev.currentTarget.dataset;
+  tooltip.innerHTML = "";
+  var t = document.createElement("div");
+  t.className = "tt-title";
+  t.textContent = "Bộ " + pl.setId + " · " + pl.pieceId;
+  tooltip.appendChild(t);
+  var s = document.createElement("div");
+  s.textContent = "set_id = " + pl.setId + " · piece_id = " + pl.pieceId;
+  tooltip.appendChild(s);
+  tooltip.style.display = "block";
+  var pad = 14;
+  var x = ev.clientX + pad, y = ev.clientY + pad;
+  var rect = tooltip.getBoundingClientRect();
+  if (x + rect.width > window.innerWidth - 8) x = ev.clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = ev.clientY - rect.height - pad;
+  tooltip.style.left = x + "px";
+  tooltip.style.top = y + "px";
+}
+function hideTooltip(){ tooltip.style.display = "none"; }
+
+/* ================= Chuyển chế độ màu ================= */
+function setColorMode(mode){
+  state.colorMode = mode;
+  $("color-set").classList.toggle("active", mode === "set");
+  $("color-piece").classList.toggle("active", mode === "piece");
+  render();
+}
+$("color-set").addEventListener("click", function(){ setColorMode("set"); });
+$("color-piece").addEventListener("click", function(){ setColorMode("piece"); });
+
+/* ================= Zoom / pan ================= */
+function zoomBy(factor, cx, cy){
+  if (!state.view) resetView();
+  var v = state.view, f = fabricSize();
+  var minW = 300, maxW = (f.L + 160) * 1.6;
+  var newW = Math.min(maxW, Math.max(minW, v.w * factor));
+  var ratio = newW / v.w;
+  var px = (cx === undefined) ? v.x + v.w / 2 : cx;
+  var py = (cy === undefined) ? v.y + v.h / 2 : cy;
+  v.x = px - (px - v.x) * ratio;
+  v.y = py - (py - v.y) * ratio;
+  v.w = newW;
+  v.h = v.h * ratio;
+  applyView();
+}
+$("zoom-in").addEventListener("click", function(){ zoomBy(0.75); });
+$("zoom-out").addEventListener("click", function(){ zoomBy(1.3333); });
+$("zoom-fit").addEventListener("click", function(){ resetView(); });
+svg.addEventListener("wheel", function(ev){
+  ev.preventDefault();
+  var pt = svgPoint(ev);
+  zoomBy(ev.deltaY < 0 ? 0.85 : 1.176, pt.x, pt.y);
+}, { passive:false });
+function svgPoint(ev){
+  var rect = svg.getBoundingClientRect(), v = state.view;
+  return {
+    x: v.x + (ev.clientX - rect.left) / rect.width * v.w,
+    y: v.y + (ev.clientY - rect.top) / rect.height * v.h
+  };
+}
+var panning = null;
+svg.addEventListener("pointerdown", function(ev){
+  panning = { startX: ev.clientX, startY: ev.clientY,
+              viewX: state.view.x, viewY: state.view.y };
+  svg.classList.add("panning");
+  svg.setPointerCapture(ev.pointerId);
+});
+svg.addEventListener("pointermove", function(ev){
+  if (!panning) return;
+  var rect = svg.getBoundingClientRect(), v = state.view;
+  v.x = panning.viewX - (ev.clientX - panning.startX) / rect.width * v.w;
+  v.y = panning.viewY - (ev.clientY - panning.startY) / rect.height * v.h;
+  applyView();
+});
+["pointerup","pointercancel"].forEach(function(evt){
+  svg.addEventListener(evt, function(){
+    panning = null;
+    svg.classList.remove("panning");
+  });
+});
+
+/* ================= Tải SVG ================= */
+$("btn-download").addEventListener("click", function(){
+  var f = fabricSize();
+  var clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", SVGNS);
+  clone.setAttribute("width", "1200");
+  clone.setAttribute("height", String(Math.round(1200 * (f.W + 160) / (f.L + 160))));
+  clone.setAttribute("viewBox", "-80 -80 " + (f.L + 160) + " " + (f.W + 160));
+  clone.removeAttribute("id");
+  clone.removeAttribute("class");
+  var title = document.createElementNS(SVGNS, "title");
+  title.textContent = "Sơ đồ cắt vải " + f.L + "x" + f.W + " mm — IT Hackathon 2026" +
+    (state.placementName ? " — " + state.placementName : "");
+  clone.insertBefore(title, clone.firstChild);
+  var bg = el("rect", { x:-80, y:-80, width:f.L + 160, height:f.W + 160, fill:"#ffffff" });
+  clone.insertBefore(bg, title.nextSibling);
+  var blob = new Blob(
+    ['<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone)],
+    { type:"image/svg+xml;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "so-do-cat-vai.svg";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+});
+
+/* ================= Bảng benchmark ================= */
+(function renderBenchmark(){
+  var body = $("bench-body");
+  BENCHMARK_V1.forEach(function(row){
+    var tr = document.createElement("tr");
+    [row.file + ".json", String(row.n), fmtPct(row.util), "~" + row.time + " s"].forEach(function(text){
+      var td = document.createElement("td");
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    var td = document.createElement("td");
+    var badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = "0 lỗi";
+    td.appendChild(badge);
+    tr.appendChild(td);
+    body.appendChild(tr);
+  });
+})();
+
+/* ================= Khởi tạo ================= */
+resetView();
+render();
+</script>
+</body>
+</html>

@@ -71,6 +71,9 @@ solver/
 dataset/train/ 8 file train đầu (set_000000..set_000007) để chạy/kiểm chứng ngay;
                bộ đầy đủ 1000 file: https://github.com/miqua2308/ITHackathon
 results/       output JSON đã kiểm chứng cho các file đã chạy
+web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
+               vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
+docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI theo Điều 10 Thể lệ
 ```
 
 ## Kiểm chứng bằng checker của web demo
