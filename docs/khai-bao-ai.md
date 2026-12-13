@@ -1,22 +1,16 @@
 # Khai báo sử dụng công cụ AI — IT Hackathon 2026
 
-> Bản nháp để đội điền vào mẫu khai báo AI do Ban Tổ chức công bố trên fanpage
-> cuộc thi (Điều 10.1 Thể lệ). Đây là biểu mẫu **riêng**, nộp kèm quá trình
-> đăng ký; nội dung tương tự cũng đã được ghi trong hồ sơ thuyết minh đề tài
-> (mục B5.2). Đội cập nhật lại bản khai này nếu thay đổi công cụ hoặc phạm vi
-> sử dụng AI ở vòng chung kết.
-
 ## 1. Thông tin đội thi
 
 - Tên đội: **[đội tự chốt — mục A1 hồ sơ đăng ký]**
 - Tên đề tài: Tối ưu hóa sơ đồ cắt vải bằng thuật toán xếp đa giác bất quy tắc có xoay tự do
 - Nhóm trưởng: Nguyễn Phạm Cương Trực
-- Vòng thi khai báo: Vòng loại (cập nhật lại khi vào vòng chung kết nếu có thay đổi)
+- Vòng thi khai báo: Vòng loại 
 
 ## 2. Công cụ AI đã sử dụng
 
 | Công cụ | Nhà cung cấp | Phạm vi sử dụng | Mục đích |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Muse (trợ lý lập trình AI, đội gọi là "Yu") | Meta | Triển khai mã nguồn bộ giải (solver), bộ kiểm tra độc lập (checker), bộ chuyển đổi định dạng demo và giao diện web minh họa theo thiết kế, hướng dẫn của nhóm trưởng; chạy benchmark trên dữ liệu huấn luyện; hỗ trợ soạn thảo, rà soát hồ sơ thuyết minh đề tài | Tăng tốc triển khai và kiểm chứng; nhóm trưởng tập trung vào thiết kế thuật toán, giám sát, kiểm tra và chịu trách nhiệm giải thích toàn bộ mã nguồn |
 | ChatGPT | OpenAI | Trao đổi, phản biện hướng tối ưu thuật toán (phương án cải tiến, đánh đổi hiệu suất/thời gian chạy) | Kiểm chứng chéo ý tưởng trước khi nhóm quyết định áp dụng vào mã nguồn |
 
