@@ -30,8 +30,18 @@
 - Bộ dữ liệu huấn luyện ITHackathon do Ban Tổ chức cung cấp
   (https://github.com/miqua2308/ITHackathon), chỉ dùng để phát triển và
   benchmark bộ giải.
-- Thư viện Shapely (giấy phép BSD) chỉ dùng trong bộ kiểm tra độc lập;
-  bộ giải chính chỉ dùng thư viện chuẩn của Python.
+- Thư viện Shapely (giấy phép BSD) chỉ dùng trong bộ kiểm tra độc lập.
+- Engine xếp hình chính từ bản v7: **PackingSolver** của Florian Fontan,
+  package Python chính thức `packingsolver` (phiên bản 0.1.1446), giấy phép
+  **MIT**, mã nguồn https://github.com/fontanf/packingsolver. Đội dùng thư
+  viện này qua API công khai (bài toán strip packing đa giác bất quy tắc,
+  xoay liên tục, khe tối thiểu 1,03 mm) và tự viết phần tích hợp: tìm kiếm
+  thích ứng số bộ K, dừng sớm khi vừa vải, leo K+1, kiểm chứng toàn cục
+  trên đa giác thật và bộ giải dự phòng tự viết (hull + No-Fit Polygon +
+  trộn mảnh mixK). Đội không dùng wrapper `pyckingsolver` (AGPL-3.0).
+  Việc dùng thư viện mã nguồn mở này được khai báo rõ tại đây và trong
+  README của repo; đội sẵn sàng đối chiếu với Ban Tổ chức về phạm vi thư
+  viện ngoài được phép theo Thể lệ.
 - Tài liệu tham khảo thuật toán được trích dẫn đầy đủ trong hồ sơ thuyết minh
   đề tài (mục B4).
 

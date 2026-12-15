@@ -283,12 +283,13 @@
       </section>
 
       <section class="card" aria-labelledby="bench-title">
-        <h2 id="bench-title">Hiệu suất bộ giải trên tập huấn luyện <span class="badge">số liệu v5</span></h2>
-        <p class="hint">Kết quả 8 file train đầu tiên của bộ giải v5 (trộn mảnh mixK + continuation + racing thứ tự deterministic +
-           thứ tự nhiễu seed cố định, ngân sách thích ứng theo tốc độ decoder, verify toàn cục
-           trên đa giác thật trước khi xuất, SAFE = 1,03 mm), đã kiểm chứng độc lập: cả 8 bố trí
-           đều <strong>0 lỗi</strong> về biến đổi cứng, biên vải, khe hở ≥ 1 mm (khe nhỏ nhất đo
-           được 1,030–1,035 mm) và tính đủ bộ. Tổng 134 bộ, hơn bản v4 năm bộ.</p>
+        <h2 id="bench-title">Hiệu suất bộ giải trên tập huấn luyện <span class="badge">số liệu v7</span></h2>
+        <p class="hint">Kết quả 8 file train đầu tiên của bộ giải v7 (engine chính PackingSolver của Florian Fontan,
+           package chính thức giấy phép MIT, strip packing đa giác lõm thật xoay liên tục, tìm kiếm
+           số bộ K thích ứng, verify toàn cục trên đa giác thật trước khi xuất, SAFE = 1,03 mm),
+           đã kiểm chứng độc lập: cả 8 bố trí đều <strong>0 lỗi</strong> về biến đổi cứng, biên vải,
+           khe hở ≥ 1 mm (khe nhỏ nhất đo được ≥ 1,0300 mm) và tính đủ bộ. Tổng 151 bộ; trên mẫu
+           20 file chuẩn tỉ lệ dùng vải trung bình 75,22%, thấp nhất 71,50%, không file nào dưới 70%.</p>
         <div class="table-scroll">
           <table>
             <thead>
@@ -303,10 +304,10 @@
             <tbody id="bench-body"></tbody>
             <tfoot>
               <tr>
-                <td><strong>Trung bình 8 file (tổng 134 bộ)</strong></td>
-                <td><strong>16,8</strong></td>
-                <td><strong>66,8%</strong></td>
-                <td><strong>~76 s</strong></td>
+                <td><strong>Trung bình 8 file (tổng 151 bộ)</strong></td>
+                <td><strong>18,9</strong></td>
+                <td><strong>75,8%</strong></td>
+                <td><strong>~52 s</strong></td>
                 <td><span class="badge">0 lỗi</span></td>
               </tr>
             </tfoot>
@@ -328,16 +329,16 @@
 
 <script>
 "use strict";
-/* ================= Dữ liệu benchmark v5 (8 file train đầu) ================= */
+/* ================= Dữ liệu benchmark v7 (8 file train đầu) ================= */
 var BENCHMARK_V5 = [
-  { file:"set_000000", n:24, util:66.9, time:60.5 },
-  { file:"set_000001", n:20, util:71.0, time:100.1 },
-  { file:"set_000002", n:23, util:71.7, time:105.9 },
-  { file:"set_000003", n:13, util:63.3, time:75.4 },
-  { file:"set_000004", n:11, util:63.5, time:75.5 },
-  { file:"set_000005", n:18, util:68.6, time:76.8 },
-  { file:"set_000006", n:13, util:64.5, time:41.9 },
-  { file:"set_000007", n:12, util:65.3, time:75.5 }
+  { file:"set_000000", n:27, util:75.28, time:65.3 },
+  { file:"set_000001", n:22, util:78.14, time:65.0 },
+  { file:"set_000002", n:25, util:77.89, time:52.3 },
+  { file:"set_000003", n:15, util:73.01, time:37.7 },
+  { file:"set_000004", n:13, util:75.02, time:31.8 },
+  { file:"set_000005", n:20, util:76.25, time:54.5 },
+  { file:"set_000006", n:15, util:74.43, time:54.0 },
+  { file:"set_000007", n:14, util:76.15, time:57.8 }
 ];
 
 /* Bảng màu phân loại (đủ tương phản, lặp lại khi vượt số màu) */

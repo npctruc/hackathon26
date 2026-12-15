@@ -1,0 +1,5 @@
+# Main nesting engine: PackingSolver by Florian Fontan (MIT license)
+# https://github.com/fontanf/packingsolver
+# Python >= 3.12. Without it the solver falls back to the legacy
+# stdlib-only hull/mixK engine.
+packingsolver==0.1.1446

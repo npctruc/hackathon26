@@ -4,7 +4,18 @@
 Usage: python3 solve.py INPUT.json OUTPUT.json [--time-limit 110] [--safe 1.03]
        [--svg OUT.svg]
 
-Strategy: bottom-left greedy over complete sets. Pieces are placed by their
+Strategy (v7 hybrid): the main engine is PackingSolver (official MIT
+package ``packingsolver`` by Florian Fontan, see
+solver/packingsolver_engine.py): strip packing (OpenDimensionX) on the
+true concave polygons, continuous rotation, spacing = --safe, adaptive
+K search starting at the K that reaches 70% utilisation, early stop on
+fit, climb K+1 while time remains. The legacy solver below (bottom-left
+greedy over convex hulls, mixK, racing scheduler) is the fallback when
+the package is unavailable or the main engine finds nothing good.
+Every candidate from either engine is verified globally on true
+polygons before emit, so the returned incumbent is always verified.
+
+Legacy strategy: bottom-left greedy over complete sets. Pieces are placed by their
 convex hull (safe: hull contains the piece, so hull distance >= 1mm implies
 true distance >= 1mm; hull inside the fabric implies the piece is inside).
 For each piece and each rotation (0/90/180/270 deg in a canonical frame where
@@ -131,6 +142,25 @@ def nfp_interval(chains, y0):
     xa=_chain_x(y1,x1,y0); xb=_chain_x(y2,x2,y0)
     return (xa,xb) if xa<=xb else (xb,xa)
 
+_br = bisect.bisect_right
+from operator import itemgetter as _itemgetter
+_first = _itemgetter(0)
+def _iv(chains, v):
+    """nfp_interval inlined (identical arithmetic to _chain_x x2)."""
+    y1,x1,y2,x2,y_lo,y_hi = chains
+    if v<y_lo or v>y_hi: return None
+    if v<=y1[0]: xa=x1[0]
+    elif v>=y1[-1]: xa=x1[-1]
+    else:
+        i=_br(y1,v)-1; ya,yb=y1[i],y1[i+1]
+        xa=x1[i] if yb==ya else x1[i]+(v-ya)/(yb-ya)*(x1[i+1]-x1[i])
+    if v<=y2[0]: xb=x2[0]
+    elif v>=y2[-1]: xb=x2[-1]
+    else:
+        i=_br(y2,v)-1; ya,yb=y2[i],y2[i+1]
+        xb=x2[i] if yb==ya else x2[i]+(v-ya)/(yb-ya)*(x2[i+1]-x2[i])
+    return (xa,xb) if xa<=xb else (xb,xa)
+
 def _pt_seg_dist(px,py, ax,ay, bx,by):
     dx,dy=bx-ax,by-ay
     L2=dx*dx+dy*dy
@@ -196,6 +226,7 @@ class Packer:
     def __init__(self, L, W, types, angles, deadline):
         self.L, self.W=L, W
         self.angles=angles; self.deadline=deadline
+        self.angle_filter=None  # optional fn(type)->angles (seltop1 mixK)
         for t in types:
             base=-canon_angle(t['hull']); t['base']=base; t['rots']={}
             for adeg in angles:
@@ -227,7 +258,8 @@ class Packer:
             N=minkowski_sum(bg, neg)
             cy=make_chains(N)
             cx=make_chains([(y,x) for (x,y) in N])
-            d={'cy':cy,'cx':cx,'ylo':cy[4],'yhi':cy[5],'xlo':cx[4],'xhi':cx[5]}
+            d={'cy':cy,'cx':cx,'ylo':cy[4],'yhi':cy[5],'xlo':cx[4],'xhi':cx[5],
+               'ivc_y':{},'ivc_x':{}}  # pure-function interval caches
             self.nfp_cache[(a_key,b_key)]=d; self.stats['nfp_build']+=1
         return d
     def _feasible_exact(self, hull_pts):
@@ -241,73 +273,136 @@ class Packer:
             else:
                 if not convex_dist_ge(hull_pts, e['hull'], SAFE): return False
         return True
-    def _slide_down(self, a_key, x0, y0):
+    def _pre(self, a_key, ent, ymax=None):
+        """Per-entry NFP data for one candidate angle, sorted by lo.
+        ent = [(b_key, ex0, ey0)]; returns [(lo,hi,ex0,ey0,ey0r,cy,ivc_y,cx,ivc_x)] with
+        lo=ey0+d.ylo, hi=ey0+d.yhi, ey0r=lo-d.ylo (exactly the float the
+        original _search_angle subtracted from y0).
+        Entries with lo>ymax are dropped. Caller sets ymax >= every y0
+        that will be examined (search + slides) + 1e-9, so a dropped entry
+        is provably inert: inactive in _search_angle (y0<lo) and
+        _slide_left (yr<ylo), and in _slide_down its forbidden top
+        ey0+iv[1] >= lo > y0+1e-9 fails the hi<=y0+1e-9 test."""
+        d_by_b={}
+        pre=[]
+        for b_key,ex0,ey0 in ent:
+            d=d_by_b.get(b_key)
+            if d is None:
+                d=self._nfp(a_key,b_key); d_by_b[b_key]=d
+            lo=ey0+d['ylo']
+            if ymax is not None and lo>ymax: continue
+            pre.append((lo, ey0+d['yhi'], ex0, ey0, lo-d['ylo'],
+                        d['cy'], d['ivc_y'], d['cx'], d['ivc_x']))
+        pre.sort(key=_first)
+        return pre
+    def _slide_down(self, a_key, x0, y0, pre=None):
+        if pre is None:
+            pre=self._pre(a_key, [((e['type'],e['adeg']),e['x0'],e['y0'])
+                                   for e in self.entries])
         best_y=0.0
-        for e in self.entries:
-            d=self._nfp(a_key,(e['type'],e['adeg']))
-            xr=x0-e['x0']
-            if xr<d['xlo'] or xr>d['xhi']: continue
-            iv=nfp_interval(d['cx'], xr)
+        for lo,hi,ex0,ey0,ey0r,cy,ivc_y,cx,ivc_x in pre:
+            # forbidden top ey0+iv[1] lies in [lo,hi] (to float eps):
+            # skip if it cannot satisfy best_y < top <= y0+1e-9
+            if lo>y0+2e-9 or hi<=best_y-1e-9: continue
+            xr=x0-ex0; iv=ivc_x.get(xr)
+            if iv is None:
+                iv=_iv(cx, xr)
+                if len(ivc_x)>=8192: ivc_x.clear()
+                ivc_x[xr]=iv
             if iv is None: continue
-            hi=iv[1]+e['y0']
-            if hi<=y0+1e-9 and hi>best_y: best_y=hi
+            top=iv[1]+ey0
+            if top<=y0+1e-9 and top>best_y: best_y=top
         return min(y0, best_y)
-    def _slide_left(self, a_key, x0, y0):
+    def _slide_left(self, a_key, x0, y0, pre=None):
+        if pre is None:
+            pre=self._pre(a_key, [((e['type'],e['adeg']),e['x0'],e['y0'])
+                                   for e in self.entries])
         best_x=0.0
-        for e in self.entries:
-            d=self._nfp(a_key,(e['type'],e['adeg']))
-            yr=y0-e['y0']
-            if yr<d['ylo'] or yr>d['yhi']: continue
-            iv=nfp_interval(d['cy'], yr)
+        for lo,hi,ex0,ey0,ey0r,cy,ivc_y,cx,ivc_x in pre:
+            if y0<lo or y0>hi: continue
+            yr=y0-ey0; iv=ivc_y.get(yr)
+            if iv is None:
+                iv=_iv(cy, yr)
+                if len(ivc_y)>=8192: ivc_y.clear()
+                ivc_y[yr]=iv
             if iv is None: continue
-            hi=iv[1]+e['x0']
-            if hi<=x0+1e-9 and hi>best_x: best_x=hi
+            right=iv[1]+ex0
+            if right<=x0+1e-9 and right>best_x: best_x=right
         return min(x0, best_x)
-    def _search_angle(self, t, adeg, best_y):
+    def _search_angle(self, t, adeg, best_y, ys=None, ent=None):
+        """Returns (x0,y0,pre) or None. pre is reused by the slides in
+        place_one (entries do not change during place_one)."""
         r=t['rots'][adeg]; ref=r['hull_ref']; w,h=r['w'],r['h']
         if w>self.L or h>self.W: return None
         a_key=(t['id'], adeg)
-        pre=[]
-        for e in self.entries:
-            d=self._nfp(a_key,(e['type'],e['adeg']))
-            pre.append((e['y0']+d['ylo'], e['y0']+d['yhi'], d, e['x0']))
-        ys=sorted({0.0} | {e['y0']+e['h']+SAFE for e in self.entries})
+        if ent is None:
+            ent=[((e['type'],e['adeg']),e['x0'],e['y0']) for e in self.entries]
+        if ys is None:
+            ys=sorted({0.0} | {e['y0']+e['h']+SAFE for e in self.entries})
+        # every examined y0 (search, then slides at y<=found y0) is
+        # <= min(W-h, best_y)+1e-9; _pre drops entries inert above that
+        ymax=(self.W-h if best_y is None else min(self.W-h,best_y))+3e-9
+        pre=self._pre(a_key, ent, ymax)
+        Lmw=self.L-w
+        # sweep candidate ys in increasing order, maintaining the active
+        # set {lo<=y0<=hi} instead of rescanning all entries per y0.
+        # Same forb multiset as the original full scan (forb is sorted
+        # afterwards), so the returned position is identical.
+        active=[]; idx=0; npre=len(pre)
         for y0 in ys:
             if y0+h>self.W+1e-9: break
             if best_y is not None and y0>best_y+1e-9: break
             self._check_time()
-            forb=[]
-            for (lo,hi,d,ex0) in pre:
-                if y0<lo or y0>hi: continue
-                iv=nfp_interval(d['cy'], y0-(lo-d['ylo']))
+            while idx<npre and pre[idx][0]<=y0:
+                active.append(pre[idx]); idx+=1
+            forb=[]; dead=0
+            for lo,hi,ex0,ey0,ey0r,cy,ivc_y,cx,ivc_x in active:
+                if y0>hi: dead+=1; continue
+                yr=y0-ey0r; iv=ivc_y.get(yr)
+                if iv is None:
+                    iv=_iv(cy, yr)
+                    if len(ivc_y)>=8192: ivc_y.clear()
+                    ivc_y[yr]=iv
                 if iv is None: continue
                 a,b=iv[0]+ex0, iv[1]+ex0
-                if b<0.0 or a>self.L-w: continue
+                if b<0.0 or a>Lmw: continue
                 forb.append((a,b))
+            if dead>16 and dead*2>len(active):
+                active=[p for p in active if p[1]>=y0]
             if not forb:
-                return (0.0, y0)
+                return (0.0, y0, pre)
             forb.sort()
             x0=0.0
             for a,b in forb:
                 if x0<a-1e-9: break
-                if x0<b: x0=b
+                if x0<b:
+                    x0=b
+                    if x0>Lmw+1e-9: break  # x0 only grows: cannot fit
             if x0+w<=self.L+1e-9:
-                return (x0, y0)
+                return (x0, y0, pre)
         return None
     def place_one(self, t):
-        best=None
-        for adeg in self.angles:
-            found=self._search_angle(t, adeg, best[1] if best else None)
+        # entries are fixed during place_one: extract tuples and the
+        # candidate-y list once, share across all 4 angles (the original
+        # rebuilt and re-sorted ys inside every _search_angle call)
+        ent=[]; ys_set={0.0}
+        for e in self.entries:
+            ent.append(((e['type'],e['adeg']), e['x0'], e['y0']))
+            ys_set.add(e['y0']+e['h']+SAFE)
+        ys=sorted(ys_set)
+        best=None; best_pre=None
+        for adeg in (self.angle_filter(t) if self.angle_filter else self.angles):
+            found=self._search_angle(t, adeg, best[1] if best else None, ys, ent)
             if found:
-                x0,y0=found
+                x0,y0,pre=found
                 if best is None or (y0,x0)<(best[1],best[0]):
-                    best=(x0,y0,adeg)
+                    best=(x0,y0,adeg); best_pre=pre
         if best is None: return None
         x0,y0,adeg=best
         a_key=(t['id'],adeg)
-        y0=self._slide_down(a_key, x0, y0)
-        x0=self._slide_left(a_key, x0, y0)
-        y0=self._slide_down(a_key, x0, y0)
+        y0=self._slide_down(a_key, x0, y0, best_pre)
+        x0=self._slide_left(a_key, x0, y0, best_pre)
+        y0=self._slide_down(a_key, x0, y0, best_pre)
         r=t['rots'][adeg]; ref=r['hull_ref']
         hull_pts=[(x+x0,y+y0) for x,y in ref]
         # v2: no per-piece exact verify. The NFP is built from the hull dilated
@@ -414,7 +509,7 @@ def greedy(data, angles, order_spec, deadline, state=None):
     return nsets, info, pk, exhausted, best_partial/per_set if per_set else 0.0, state
 
 
-def mix_greedy(data, angles, K, deadline, seed=None, sigma=0.5):
+def mix_greedy(data, angles, K, deadline, seed=None, sigma=0.5, sel_top=False):
     """Mixed-pieces run targeting exactly K complete sets (v5, 2026-12-15).
 
     All copies of K sets are placed in one stream sorted by piece area
@@ -427,7 +522,15 @@ def mix_greedy(data, angles, K, deadline, seed=None, sigma=0.5):
     assignment is round-robin per type in emit()."""
     L,W=data['L'],data['W']
     types=[prep_piece(p) for p in data['pieces']]
-    pk=Packer(L,W,types,angles,deadline)
+    if sel_top:
+        # seltop1: only the largest-area type gets diagonal angles too.
+        # Measured deficit <= base 4-angle attempt on 4/4 files at similar
+        # cost; set_000007 K13 deficit 21 -> 4 (seed4: deficit 1).
+        pk=Packer(L,W,types,(0,45,90,135,180,225,270,315),deadline)
+        top_id=max(types, key=lambda t:t['area'])['id']
+        pk.angle_filter=lambda t: (0,45,90,135,180,225,270,315) if t['id']==top_id else angles
+    else:
+        pk=Packer(L,W,types,angles,deadline)
     if seed is None:
         key={t['id']:t['area'] for t in types}
     else:
@@ -443,7 +546,12 @@ def mix_greedy(data, angles, K, deadline, seed=None, sigma=0.5):
             res=pk.place_one(t)
         except Timeout:
             break
-        if res is None: continue
+        if res is None:
+            # Early abort: K complete sets need every copy placed, so the
+            # first skipped piece proves this attempt cannot reach K.
+            # Callers only target K=incumbent+1, so the truncated candidate
+            # can never beat the incumbent; stopping here funds more seeds.
+            break
         adeg,hull_pts=res
         minx=min(x for x,y in hull_pts); miny=min(y for x,y in hull_pts)
         maxx=max(x for x,y in hull_pts); maxy=max(y for x,y in hull_pts)
@@ -548,8 +656,8 @@ def verify_info(data, info):
             return (False,d,f"gap {d:.6f} < {GAP} between #{i} and #{j}")
     return (True,min_gap,"ok")
 
-def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
-    """Hybrid v4 scheduler. Objective is lexicographic: n first, runtime second.
+def solve_file_legacy(input_path, time_limit=110, verbose=False, safe=1.03):
+    """Legacy hull solver (v4-v6 scheduler), now the fallback engine.
 
     What the v3 laptop benchmark (8 files, --time-limit 110) showed:
     - set_000002 n=18 (v1: 22): slow tier, soft=60s stopped the queue after
@@ -649,9 +757,14 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     # set_000002 (22/29=0.76) where stopping early is right; mixK then
     # gets the remaining budget instead.
     if not exh and n < 0.75*UB:
-        if verbose: print(f"  continuation: n={n} < 0.75*UB={0.75*UB:.1f}, resuming area greedy to hard cap")
+        # Reserve the last ~35s (scaled) for mixK: continuation to the hard
+        # cap starved mixK entirely on set_000250, where mixK area K16
+        # passes standalone (incumbent was 15). If mixK fails there, the
+        # tier phase below can still spend what remains.
+        cont_deadline=max(t0+0.60*hard+5*scale, t0+hard-35*scale)
+        if verbose: print(f"  continuation: n={n} < 0.75*UB={0.75*UB:.1f}, resuming area greedy, mixK reserve kept")
         n,info,pk,exh,near,area_state=greedy(data, ANGLES, ('det','area'),
-                                              t0+hard, state=area_state)
+                                              cont_deadline, state=area_state)
         candidates.append((n,info)); best_n=max(best_n,n)
         d0=time.time()-t0
         if verbose: print(f"  run area+cont: n={n} t={d0:.1f}s exhausted={exh} near={near:.2f}")
@@ -666,14 +779,46 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         if not exh and elapsed>=0.5*hard:
             mix_deadline=t0+hard
         elif d0<=12*scale:
-            mix_deadline=t0+max(40*scale, elapsed+15*scale)
+            mix_deadline=t0+max(50*scale, elapsed+25*scale)
         elif d0<=25*scale:
-            mix_deadline=t0+max(80*scale, elapsed+20*scale)
+            mix_deadline=t0+max(85*scale, elapsed+20*scale)
         else:
             mix_deadline=t0+hard
         mix_deadline=min(mix_deadline, t0+hard)
         attempt_cap=max(20*scale, 2.2*d0)
-        improved_by_mix=False
+        # Jump attempt: when the incumbent is far below a ~64%-utilisation
+        # target (slow area run / continuation files), climbing one K at a
+        # time burns an attempt per rung. One area attempt straight at the
+        # target K: set_000250 K27 (64.3% util) and set_000950 K19 pass
+        # standalone. Failure early-aborts and the climb below still runs.
+        area_ub=int(data['L']*data['W']//A_area)
+        k_jump=min(UB, int(0.64*area_ub))
+        if k_jump>best_n+1 and time.time()<mix_deadline:
+            # cap the jump at half the remaining mix budget so a timeout
+            # still leaves room for the ordinary climb (set_000250 K28
+            # timed out under load and ate the whole reserve)
+            dl=min(mix_deadline, time.time()+min(max(attempt_cap,30*scale),
+                                                  0.5*(mix_deadline-time.time())))
+            n2,info2=mix_greedy(data, ANGLES, k_jump, dl)
+            candidates.append((n2,info2))
+            if verbose: print(f"  run mixK{k_jump} jump area: n={n2} t={time.time()-t0:.1f}s")
+            if n2>best_n: best_n=n2
+            else:
+                # Jump can overshoot (set_000450: K24/23/22 fail, K21
+                # passes): step down up to 3 rungs before the climb.
+                for k_down in range(k_jump-1, max(best_n+1, k_jump-4), -1):
+                    if time.time()>=mix_deadline: break
+                    dl=min(mix_deadline, time.time()+min(max(attempt_cap,30*scale),
+                                                          0.5*(mix_deadline-time.time())))
+                    n2,info2=mix_greedy(data, ANGLES, k_down, dl)
+                    candidates.append((n2,info2))
+                    if verbose: print(f"  run mixK{k_down} jump-down area: n={n2} t={time.time()-t0:.1f}s")
+                    if n2>best_n:
+                        best_n=n2; break
+        # Climb: area attempt at K=best+1; on failure, noise seeds 1..8
+        # sigma=0.5 at the same K (seed2 rescued set_000006, seed6 passes
+        # set_000004 K12; early abort in mix_greedy makes failed seeds
+        # cheap). Any success restarts the climb at the new K.
         while best_n<UB and time.time()<mix_deadline:
             K=best_n+1
             dl=min(mix_deadline, time.time()+attempt_cap)
@@ -681,29 +826,37 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
             candidates.append((n2,info2))
             if verbose: print(f"  run mixK{K} area: n={n2} t={time.time()-t0:.1f}s")
             if n2>best_n:
-                best_n=n2; improved_by_mix=True; continue
-            break
-        if not improved_by_mix and best_n<UB:
-            # a couple of noise seeds rescued set_000006 in experiments
-            for seed in (1,2):
+                best_n=n2; continue
+            climbed=False
+            # seltop1 area attempt: same cost class as a base attempt,
+            # different geometry (largest type may rotate diagonally)
+            if time.time()<mix_deadline:
+                dl=min(mix_deadline, time.time()+max(15*scale,1.6*d0))
+                n2,info2=mix_greedy(data, ANGLES, K, dl, sel_top=True)
+                candidates.append((n2,info2))
+                if verbose: print(f"  run mixK{K} seltop: n={n2} t={time.time()-t0:.1f}s")
+                if n2>best_n:
+                    best_n=n2; continue
+            for seed in range(1,9):
                 if time.time()>=mix_deadline: break
-                K=best_n+1
-                dl=min(mix_deadline, time.time()+max(8*scale,1.2*d0))
+                dl=min(mix_deadline, time.time()+max(15*scale,1.6*d0))
                 n2,info2=mix_greedy(data, ANGLES, K, dl, seed=seed, sigma=0.5)
                 candidates.append((n2,info2))
                 if verbose: print(f"  run mixK{K} noise{seed}: n={n2} t={time.time()-t0:.1f}s")
                 if n2>best_n:
-                    best_n=n2
-                    # keep climbing with area order while budget remains
-                    while best_n<UB and time.time()<mix_deadline:
-                        K=best_n+1
-                        dl=min(mix_deadline, time.time()+attempt_cap)
-                        n2,info2=mix_greedy(data, ANGLES, K, dl)
-                        candidates.append((n2,info2))
-                        if verbose: print(f"  run mixK{K} area: n={n2} t={time.time()-t0:.1f}s")
-                        if n2>best_n: best_n=n2; continue
-                        break
-                    break
+                    best_n=n2; climbed=True; break
+            # seltop noise only after all base seeds: interleaving starved
+            # base seed6 on set_000004 (the seed that passes K12)
+            if not climbed:
+                for seed in range(1,5):
+                    if time.time()>=mix_deadline: break
+                    dl=min(mix_deadline, time.time()+max(15*scale,1.6*d0))
+                    n2,info2=mix_greedy(data, ANGLES, K, dl, seed=seed, sigma=0.5, sel_top=True)
+                    candidates.append((n2,info2))
+                    if verbose: print(f"  run mixK{K} seltop noise{seed}: n={n2} t={time.time()-t0:.1f}s")
+                    if n2>best_n:
+                        best_n=n2; climbed=True; break
+            if not climbed: break
     # 2. tier dispatch
     if exh and d0<=12*scale:
         tier='fast'
@@ -791,6 +944,100 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                 if seen[tid]<=keep_n*qty[tid]: trimmed.append(item)
             info=trimmed
     return 0, [], data, time.time()-t0
+
+def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
+    """Hybrid solver: PackingSolver (official MIT package) main engine,
+    legacy hull/mixK solver as fallback. Lexicographic: n first.
+
+    PackingSolver phase (strip OpenDimensionX on true concave polygons,
+    continuous rotation, spacing = safe): first attempt targets
+    K70 = ceil(0.70 * L * W / A_set) complete sets with a 70s-scaled
+    budget and early stop on fit; success climbs K+1 (25s-scaled per
+    attempt) while time remains, failure steps down to K70-1 / K70-2.
+    Every candidate is verified globally on true polygons before it can
+    become the incumbent. If the package is unavailable, the phase finds
+    nothing, or the best utilisation is under 60% with real time left,
+    the legacy solver runs with the remaining budget and the better
+    verified result wins. --safe 2.03 works unchanged (spacing 2.03).
+    """
+    set_safe(safe)
+    t0 = time.time()
+    try:
+        from packingsolver_engine import HAVE_PACKINGSOLVER, ps_attempt
+    except Exception:
+        try:
+            from solver.packingsolver_engine import HAVE_PACKINGSOLVER, ps_attempt
+        except Exception:
+            HAVE_PACKINGSOLVER = False
+    if not HAVE_PACKINGSOLVER:
+        if verbose:
+            print("  packingsolver package not available; legacy solver only")
+        return solve_file_legacy(input_path, time_limit=time_limit,
+                                 verbose=verbose, safe=safe)
+    data = json.load(open(input_path))
+    A_set = sum(poly_area(p['vertices']) * p['quantity']
+                for p in data['pieces'])
+    area_ub = int(data['L'] * data['W'] // A_set)
+    k70 = min(area_ub, math.ceil(0.70 * data['L'] * data['W'] / A_set - 1e-9))
+    reserve = min(10.0, max(1.0, 0.05 * time_limit))
+    hard = time_limit - reserve
+    scale = time_limit / 110.0
+    ps_deadline = t0 + min(hard, 100 * scale)
+    best_n, best_info = 0, []
+
+    def attempt(k, budget):
+        nonlocal best_n, best_info
+        if k <= best_n or k > area_ub or budget <= 0:
+            return False
+        info, xmax, dt = ps_attempt(data, k, budget, safe=SAFE)
+        if verbose:
+            print(f"  run packingsolver K{k}: "
+                  f"{'fit' if info else 'no fit'} xmax={xmax} "
+                  f"attempt={dt:.1f}s t={time.time() - t0:.1f}s")
+        if not info:
+            return False
+        ok, min_gap, msg = verify_info(data, info)
+        if not ok:
+            print(f"  WARNING packingsolver K{k} verify failed ({msg}); "
+                  f"discarding", file=sys.stderr)
+            return False
+        if verbose:
+            print(f"  verify: n={k} min_gap={min_gap:.4f} safe={SAFE:.2f} ok")
+        best_n, best_info = k, info
+        return True
+
+    remaining = ps_deadline - time.time()
+    if attempt(k70, min(70 * scale, remaining)):
+        while ps_deadline - time.time() > 8 * scale and best_n < area_ub:
+            if not attempt(best_n + 1,
+                           min(25 * scale, ps_deadline - time.time())):
+                break
+    else:
+        for k, cap in ((k70 - 1, 20 * scale), (k70 - 2, 15 * scale)):
+            if ps_deadline - time.time() <= 3 * scale:
+                break
+            if attempt(k, min(cap, ps_deadline - time.time())):
+                break
+
+    util = best_n * A_set / (data['L'] * data['W'])
+    time_left = t0 + time_limit - time.time()
+    if best_n and util >= 0.60:
+        return best_n, best_info, data, time.time() - t0
+    if time_left > 15 * scale:
+        if verbose:
+            print(f"  packingsolver best n={best_n} util={util:.3f}; "
+                  f"legacy fallback with {time_left:.0f}s")
+        n2, info2, data2, _dt = solve_file_legacy(
+            input_path, time_limit=time_left, verbose=verbose, safe=safe)
+        if n2 > best_n:
+            return n2, info2, data2, time.time() - t0
+    if best_n:
+        return best_n, best_info, data, time.time() - t0
+    # Nothing from either engine within budget: legacy with whatever is
+    # left (at least a token run so output is well-formed).
+    return solve_file_legacy(input_path,
+                             time_limit=max(5.0, t0 + time_limit - time.time()),
+                             verbose=verbose, safe=safe)
 
 def emit(data, info, out_path, svg_path=None):
     per_set=sum(p['quantity'] for p in data['pieces'])

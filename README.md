@@ -6,11 +6,17 @@ Solver cho bài toán lập sơ đồ cắt vải: xếp nhiều **bộ rập ho
 ## Chạy
 
 ```bash
+pip install -r requirements.txt   # PackingSolver chính thức (MIT), Python >= 3.12
 python3 solver/solve.py <input.json> <output.json> [--time-limit 110] [--safe 1.03] [--svg out.svg]
 ```
 
-- Chỉ cần Python 3 stdlib. **Không cần Shapely** (nếu có Shapely thì dùng cho bước
-  kiểm chứng cuối; nếu không có thì dùng fallback thuần Python — kết quả như nhau).
+- Engine chính: **PackingSolver** của Florian Fontan, package Python chính
+  thức `packingsolver==0.1.1446`, giấy phép **MIT**
+  (https://github.com/fontanf/packingsolver). Không dùng wrapper
+  `pyckingsolver` (AGPL-3.0). Nếu package không có sẵn, solver tự chuyển
+  sang engine dự phòng tự viết chỉ dùng Python stdlib (kết quả thấp hơn).
+  Trên máy không cài hệ thống, có thể giải nén package vào `tools/pylibs`
+  cạnh thư mục repo, solver tự nhận.
 - Không dùng mạng, không hard-code theo tên file/test — bố cục được tính hoàn toàn từ input.
 - Output: `{"placements": [...]}` đúng định dạng đề bài (9 chữ số thập phân).
 
@@ -24,6 +30,33 @@ Checker cần Shapely (`pip install -r requirements-checker.txt`). Checker tự 
 khoảng cách mọi cặp mảnh ≥ 1 mm (STRtree), đếm bộ hoàn chỉnh, tính n / WA / tỉ lệ dùng vải.
 
 ## Thuật toán
+
+### Engine chính v7: PackingSolver (MIT) + tìm kiếm K thích ứng
+
+Bài toán được đưa về **strip packing** (`OpenDimensionX`): vải rộng cố định
+1500 mm, tối thiểu chiều dài đã dùng, trên **đa giác lõm thật** (không qua
+convex hull), xoay liên tục 0–360°, không lật, khe giữa mọi cặp mảnh
+≥ SAFE = 1,03 mm, chạm mép vải được phép. Mỗi attempt nhắm đúng K bộ hoàn
+chỉnh (`copies = copies_min = K × quantity` từng loại mảnh) và **dừng ngay
+khi vừa vải** (callback báo đủ mảnh và xmax ≤ 6000) nên attempt thành công
+chỉ tốn thời gian tới lúc vừa, không đốt hết ngân sách.
+
+Lịch attempt trong trần 110 s/file: attempt đầu nhắm
+K70 = ⌈0,70 × 6000 × 1500 / diện tích một bộ⌉ với ngân sách 70 s; thành
+công thì leo K+1 (25 s/attempt) tới khi hết giờ hoặc attempt thất bại;
+thất bại thì lùi K70−1, K70−2. Mọi ứng viên đều qua **kiểm chứng toàn cục
+trên đa giác thật** (đủ bộ, trong biên, khe mọi cặp) trước khi thành
+nghiệm tốt nhất; `--safe 2.03` đổi khe áp đặt thành 2,03 mm cho kịch bản
+khe 2 mm. Nếu package không có sẵn hoặc engine chính không đạt 60% mà còn
+thời gian, engine dự phòng tự viết dưới đây chạy phần ngân sách còn lại và
+nghiệm đã kiểm chứng tốt hơn thắng.
+
+Phần đội tự viết: tích hợp engine, lịch tìm kiếm K thích ứng, dừng sớm,
+kiểm chứng độc lập, emit đúng định dạng (set_id round-robin theo loại
+mảnh), engine dự phòng và giao diện minh họa. Thư viện ngoài và giấy phép
+được khai báo tại đây và trong `docs/khai-bao-ai.md`.
+
+### Engine dự phòng tự viết (v4–v6): hull + NFP + mixK
 
 1. **Convex hull thay cho mảnh thật.** Hull chứa mảnh nên `dist(hull) ≥ 1mm ⇒ dist(mảnh) ≥ 1mm`,
    hull trong vải ⇒ mảnh trong vải. Mất ~7% diện tích (area/hull trung vị 0.935) nhưng
@@ -58,25 +91,28 @@ khoảng cách mọi cặp mảnh ≥ 1 mm (STRtree), đếm bộ hoàn chỉnh,
    viên kế tiếp hoặc cắt bỏ bộ nguyên vẹn — không bao giờ xuất bố cục vi phạm.
    Mặc định khe an toàn SAFE = 1.03 mm; `--safe 2.03` chạy kịch bản khe 2 mm.
 
-## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker)
+## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker độc lập)
 
-| file | mảnh/bộ | UB diện tích | n | tỉ lệ dùng vải | thời gian |
-|------|---------|--------------|---|----------------|-----------|
-| set_000000 | 12 | 35 | **24** | 66.9% | 60.5 s |
-| set_000001 | 19 | 28 | **20** | 71.0% | 100.1 s |
-| set_000002 | 26 | 32 | **23** | 71.7% | 105.9 s |
-| set_000003 | 25 | 20 | **13** | 63.3% | 75.4 s |
-| set_000004 | 30 | 17 | **11** | 63.5% | 75.5 s |
-| set_000005 | 13 | 26 | **18** | 68.6% | 76.8 s |
-| set_000006 | 14 | 20 | **13** | 64.5% | 41.9 s |
-| set_000007 | 21 | 18 | **12** | 65.3% | 75.5 s |
+Benchmark v7 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
+cách đều), `--time-limit 110`, 4 tiến trình song song, verify độc lập từng
+file: **tổng 336 bộ, tỉ lệ dùng vải trung bình 75,22%, thấp nhất 71,50%
+(set_000450), không file nào dưới 70%**, khe nhỏ nhất thật ≥ 1,0300 mm,
+thời gian solver trung vị 50,9 s, tối đa 69,5 s. Bảng đầy đủ:
+`docs/benchmark-v7.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
 
-Tổng 134 bộ trên 8 file (bản v4: 129 bộ; trộn mảnh mixK nhắm đúng
-incumbent+1 bộ cứu thêm 1 bộ ở set_000000, 1, 2, 5, 6). Thời gian đo trên
-máy phát triển dùng chung nên cao hơn máy rảnh, vẫn trong giới hạn. Tất cả đều đạt kiểm chứng độc lập (đủ bộ, trong biên, khe nhỏ
-nhất thật 1.030–1.035 mm), xong trong giới hạn 110 s/bộ. Output đã kiểm
-chứng nằm ở `results/`. Đây là benchmark 8 file train đầu, chưa chạy toàn bộ
-1000 file.
+| file | n | tỉ lệ dùng vải | thời gian |
+|------|---:|---------------:|----------:|
+| set_000000 | **27** | 75,28% | 65,3 s |
+| set_000001 | **22** | 78,14% | 65,0 s |
+| set_000002 | **25** | 77,89% | 52,3 s |
+| set_000003 | **15** | 73,01% | 37,7 s |
+| set_000004 | **13** | 75,02% | 31,8 s |
+| set_000005 | **20** | 76,25% | 54,5 s |
+| set_000006 | **15** | 74,43% | 54,0 s |
+| set_000007 | **14** | 76,15% | 57,8 s |
+
+8 file đầu: tổng **151 bộ**, trung bình **75,8%** (bản v5 tự viết: 134 bộ,
+66,8%). Output đã kiểm chứng của 8 file đầu nằm ở `results/`.
 
 Kịch bản khe 2 mm (`--safe 2.03`, thử 4 file): set_000000 giữ 23 bộ,
 set_000002 còn 21, set_000005 còn 16, set_000007 còn 11 — khe 2 mm tốn
@@ -92,7 +128,8 @@ nên xếp ngang theo chiều dài vải hiệu quả nhất.
 
 ```
 solver/
-  solve.py     solver chính (stdlib only, Shapely optional)
+  solve.py     solver chính v7 hybrid (PackingSolver MIT + fallback tự viết)
+  packingsolver_engine.py  tích hợp package chính thức packingsolver (MIT)
   checker.py   checker độc lập theo spec (cần Shapely)
   to_demo.py   chuyển output PDF-format sang định dạng nạp được của web demo
 dataset/train/ 8 file train đầu (set_000000..set_000007) để chạy/kiểm chứng ngay;
@@ -100,7 +137,9 @@ dataset/train/ 8 file train đầu (set_000000..set_000007) để chạy/kiểm 
 results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
-docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI theo Điều 10 Thể lệ
+docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v7.md benchmark v7 trên 20 file chuẩn
+requirements.txt     packingsolver==0.1.1446 (MIT)
 ```
 
 ## Kiểm chứng bằng checker của web demo
