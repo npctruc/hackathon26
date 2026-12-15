@@ -333,7 +333,7 @@ def _order_spec(types, spec):
         return sorted(types, key=lambda t:-(t['area']*math.exp(rng.gauss(0.0,sigma))))
     return _order(types, spec[1])
 
-def greedy(data, angles, order_spec, deadline):
+def greedy(data, angles, order_spec, deadline, state=None):
     """Returns (nsets, info, pk, exhausted, near).
 
     info = list of (type, adeg, hull_pts). near in [0,1] is the near-miss
@@ -344,11 +344,22 @@ def greedy(data, angles, order_spec, deadline):
     this ordering family.
     """
     L,W=data['L'],data['W']
-    types=[prep_piece(p) for p in data['pieces']]
-    per_set=sum(t['qty'] for t in types)
-    pk=Packer(L,W,types,angles,deadline)
-    order=_order_spec(types, order_spec)
-    nsets=0; info=[]; exhausted=False; best_partial=0
+    if state is not None:
+        # Continuation of a timed-out run: reuse Packer (entries + NFP
+        # caches), types and order; roll back the partial set in flight.
+        types=state['types']; pk=state['pk']; order=state['order']
+        nsets=state['nsets']; info=state['info']
+        best_partial=state['best_partial']
+        per_set=sum(t['qty'] for t in types)
+        del pk.entries[nsets*per_set:]
+        pk.deadline=deadline
+    else:
+        types=[prep_piece(p) for p in data['pieces']]
+        per_set=sum(t['qty'] for t in types)
+        pk=Packer(L,W,types,angles,deadline)
+        order=_order_spec(types, order_spec)
+        nsets=0; info=[]; best_partial=0
+    exhausted=False
     try:
         while True:
             if time.time()>deadline: break
@@ -398,7 +409,54 @@ def greedy(data, angles, order_spec, deadline):
     except Timeout:
         # entries may hold a partial extra set placed before the deadline
         best_partial=max(best_partial,len(pk.entries)-nsets*per_set)
-    return nsets, info, pk, exhausted, best_partial/per_set if per_set else 0.0
+    state={'types':types,'pk':pk,'order':order,'nsets':nsets,'info':info,
+           'best_partial':best_partial}
+    return nsets, info, pk, exhausted, best_partial/per_set if per_set else 0.0, state
+
+
+def mix_greedy(data, angles, K, deadline, seed=None, sigma=0.5):
+    """Mixed-pieces run targeting exactly K complete sets (v5, 2026-12-15).
+
+    All copies of K sets are placed in one stream sorted by piece area
+    descending (or area*lognormal(0,sigma) with a fixed seed), skipping
+    pieces that do not fit; complete sets are counted at the end and excess
+    copies truncated. Dropping per-set discipline lets large pieces claim
+    space first across all sets. Targeting K=incumbent+1 is essential:
+    untargeted mixing (K=UB+2) collapses. Returns (n_complete, info) with
+    info truncated to exactly n_complete sets worth of every type; set_id
+    assignment is round-robin per type in emit()."""
+    L,W=data['L'],data['W']
+    types=[prep_piece(p) for p in data['pieces']]
+    pk=Packer(L,W,types,angles,deadline)
+    if seed is None:
+        key={t['id']:t['area'] for t in types}
+    else:
+        rng=random.Random(1000+seed)
+        key={t['id']:t['area']*math.exp(rng.gauss(0.0,sigma)) for t in types}
+    copies=[]
+    for t in types: copies+=[t]*(t['qty']*K)
+    copies.sort(key=lambda t:-key[t['id']])
+    placed=[]; counts={}
+    for t in copies:
+        if time.time()>deadline: break
+        try:
+            res=pk.place_one(t)
+        except Timeout:
+            break
+        if res is None: continue
+        adeg,hull_pts=res
+        minx=min(x for x,y in hull_pts); miny=min(y for x,y in hull_pts)
+        maxx=max(x for x,y in hull_pts); maxy=max(y for x,y in hull_pts)
+        pk.entries.append({'type':t['id'],'adeg':adeg,'x0':minx,'y0':miny,
+                           'w':maxx-minx,'h':maxy-miny,'hull':hull_pts,
+                           'poly':_ShapelyPolygon(hull_pts) if HAVE_SHAPELY else None})
+        placed.append((t,adeg,hull_pts)); counts[t['id']]=counts.get(t['id'],0)+1
+    n=min(counts.get(t['id'],0)//t['qty'] for t in types)
+    keep=[]; seen={}
+    for item in placed:
+        t=item[0]; seen[t['id']]=seen.get(t['id'],0)+1
+        if seen[t['id']]<=n*t['qty']: keep.append(item)
+    return n, keep
 
 # ---------------- global verification (true polygons) ----------------
 
@@ -455,10 +513,11 @@ def verify_info(data, info):
     per_set=sum(p['quantity'] for p in data['pieces'])
     if len(info)%per_set!=0: return (False,0.0,f"piece count {len(info)} not multiple of {per_set}")
     need={p['id']:p['quantity'] for p in data['pieces']}
-    for s0 in range(0,len(info),per_set):
-        cnt={}
-        for (t,adeg,hp) in info[s0:s0+per_set]: cnt[t['id']]=cnt.get(t['id'],0)+1
-        if cnt!=need: return (False,0.0,f"set at {s0//per_set+1} incomplete: {cnt} != {need}")
+    nsets=len(info)//per_set
+    cnt={}
+    for (t,adeg,hp) in info: cnt[t['id']]=cnt.get(t['id'],0)+1
+    want={pid:q*nsets for pid,q in need.items()}
+    if cnt!=want: return (False,0.0,f"incomplete: {cnt} != {want}")
     geoms=[]; boxes=[]
     for (t,adeg,hp) in info:
         g=_true_geom(t,adeg,hp); bb=_geom_bbox(g)
@@ -557,7 +616,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     candidates=[]  # (n, info)
     if verbose: print(f"  safe={SAFE:.2f} hard={hard:.0f}s UB={UB}")
     # 1. area run, capped so a slow decoder cannot eat the whole budget
-    n,info,pk,exh,near=greedy(data, ANGLES, ('det','area'), t0+0.60*hard)
+    n,info,pk,exh,near,area_state=greedy(data, ANGLES, ('det','area'), t0+0.60*hard)
     d0=time.time()-t0; candidates.append((n,info)); best_n=n
     if verbose: print(f"  run area: n={n} t={d0:.1f}s exhausted={exh} near={near:.2f}")
     sigmas=(0.7,0.3,1.0,0.5)
@@ -575,12 +634,76 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         """Run one queue entry; update best_n; return (n2, near2, improved)."""
         nonlocal best_n
         label=spec[1] if spec[0]=='det' else f"seed{spec[1]} sigma={spec[2]}"
-        n2,info2,pk2,exh2,near2=greedy(data, ANGLES, spec, deadline)
+        n2,info2,pk2,exh2,near2,_st=greedy(data, ANGLES, spec, deadline)
         candidates.append((n2,info2))
         improved=n2>best_n
         if improved: best_n=n2
         if verbose: print(f"  run {label}: n={n2} t={time.time()-t0:.1f}s exhausted={exh2} near={near2:.2f}")
         return n2,near2,improved
+    # 1a. Continuation: area run cut by the 60% cap while still far from
+    # the UB means the fabric is not full, the decoder is just slow.
+    # Restarting other orders cannot finish either, so resume this very
+    # greedy run to the hard cap (n only grows). Wide-benchmark evidence:
+    # set_000250 13->15, set_000650 9->12, set_000950 15->18. The
+    # n < 0.75*UB condition protects the runtime tie-break on files like
+    # set_000002 (22/29=0.76) where stopping early is right; mixK then
+    # gets the remaining budget instead.
+    if not exh and n < 0.75*UB:
+        if verbose: print(f"  continuation: n={n} < 0.75*UB={0.75*UB:.1f}, resuming area greedy to hard cap")
+        n,info,pk,exh,near,area_state=greedy(data, ANGLES, ('det','area'),
+                                              t0+hard, state=area_state)
+        candidates.append((n,info)); best_n=max(best_n,n)
+        d0=time.time()-t0
+        if verbose: print(f"  run area+cont: n={n} t={d0:.1f}s exhausted={exh} near={near:.2f}")
+    # 1b. mixK phase (v5): target best_n+1 sets with mixed pieces. This was
+    # the largest single gain measured (8-file total 129 -> 134, no file
+    # regressing) and is cheap on fast files, so it runs before racing.
+    # Phase deadline reserves racing time on fast/medium files; a slow
+    # area run that timed out past half the budget gives mixK everything
+    # left (the deterministic suite cannot finish then anyway).
+    if best_n<UB:
+        elapsed=time.time()-t0
+        if not exh and elapsed>=0.5*hard:
+            mix_deadline=t0+hard
+        elif d0<=12*scale:
+            mix_deadline=t0+max(40*scale, elapsed+15*scale)
+        elif d0<=25*scale:
+            mix_deadline=t0+max(80*scale, elapsed+20*scale)
+        else:
+            mix_deadline=t0+hard
+        mix_deadline=min(mix_deadline, t0+hard)
+        attempt_cap=max(20*scale, 2.2*d0)
+        improved_by_mix=False
+        while best_n<UB and time.time()<mix_deadline:
+            K=best_n+1
+            dl=min(mix_deadline, time.time()+attempt_cap)
+            n2,info2=mix_greedy(data, ANGLES, K, dl)
+            candidates.append((n2,info2))
+            if verbose: print(f"  run mixK{K} area: n={n2} t={time.time()-t0:.1f}s")
+            if n2>best_n:
+                best_n=n2; improved_by_mix=True; continue
+            break
+        if not improved_by_mix and best_n<UB:
+            # a couple of noise seeds rescued set_000006 in experiments
+            for seed in (1,2):
+                if time.time()>=mix_deadline: break
+                K=best_n+1
+                dl=min(mix_deadline, time.time()+max(8*scale,1.2*d0))
+                n2,info2=mix_greedy(data, ANGLES, K, dl, seed=seed, sigma=0.5)
+                candidates.append((n2,info2))
+                if verbose: print(f"  run mixK{K} noise{seed}: n={n2} t={time.time()-t0:.1f}s")
+                if n2>best_n:
+                    best_n=n2
+                    # keep climbing with area order while budget remains
+                    while best_n<UB and time.time()<mix_deadline:
+                        K=best_n+1
+                        dl=min(mix_deadline, time.time()+attempt_cap)
+                        n2,info2=mix_greedy(data, ANGLES, K, dl)
+                        candidates.append((n2,info2))
+                        if verbose: print(f"  run mixK{K} area: n={n2} t={time.time()-t0:.1f}s")
+                        if n2>best_n: best_n=n2; continue
+                        break
+                    break
     # 2. tier dispatch
     if exh and d0<=12*scale:
         tier='fast'
@@ -661,14 +784,22 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
             print(f"  WARNING verify failed ({msg}); truncating one set", file=sys.stderr)
             if len(info)<=per_set:
                 return 0, [], data, time.time()-t0
-            info=info[:-per_set]
+            keep_n=len(info)//per_set-1; seen={}; trimmed=[]
+            qty={p['id']:p['quantity'] for p in data['pieces']}
+            for item in info:
+                tid=item[0]['id']; seen[tid]=seen.get(tid,0)+1
+                if seen[tid]<=keep_n*qty[tid]: trimmed.append(item)
+            info=trimmed
     return 0, [], data, time.time()-t0
 
 def emit(data, info, out_path, svg_path=None):
     per_set=sum(p['quantity'] for p in data['pieces'])
-    placements=[]
+    placements=[]; seen={}
     for i,(t,adeg,hull_pts) in enumerate(info):
-        sid=i//per_set + 1
+        # round-robin per type: correct for per-set layouts and for mixed
+        # layouts (mix_greedy), where info is not grouped by set
+        k=seen.get(t['id'],0); seen[t['id']]=k+1
+        sid=k//t['qty'] + 1
         r=t['rots'][adeg]
         minx=min(x for x,y in hull_pts); miny=min(y for x,y in hull_pts)
         maxx=max(x for x,y in hull_pts); maxy=max(y for x,y in hull_pts)

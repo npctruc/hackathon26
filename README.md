@@ -39,14 +39,21 @@ khoảng cách mọi cặp mảnh ≥ 1 mm (STRtree), đếm bộ hoàn chỉnh,
    sang bộ tiếp. Khi 1 bộ xếp dở → thử lại bộ đó với thứ tự khác (cao nhất, rộng
    nhất, diện tích tăng dần, mảnh lỗi lên trước) — bước này cứu được nhiều bộ
    (VD set_000002: 18 → 22 bộ).
-5. **Racing thích ứng (v4)**: run đầu (thứ tự diện tích) được đo thời gian để
+5. **Trộn mảnh mixK + continuation (v5)**: nếu run đầu bị cắt thời gian mà
+   còn xa giới hạn trên (n < 0,75·UB) thì resume chính run đó tới trần cứng
+   thay vì restart. Sau đó thử xếp toàn bộ mảnh của đúng K = incumbent+1 bộ
+   trong một dòng theo diện tích giảm dần (bỏ kỷ luật từng bộ, mảnh không
+   đặt được thì bỏ qua, đếm bộ hoàn chỉnh ở cuối); thành công thì lặp K+1,
+   thất bại thì thử hai seed nhiễu sigma 0,5. Luôn giữ nghiệm tốt nhất đã
+   kiểm chứng nên không tụt n so với bản trước.
+6. **Racing thích ứng (v4)**: run đầu (thứ tự diện tích) được đo thời gian để
    phân loại tốc độ decoder. File nhanh: đua các thứ tự nhiễu
    `area × lognormal(0, sigma)` với seed cố định (deterministic), dừng sau 7 seed
    không cải thiện, ngân sách mềm tối đa 60 s. File chậm: chạy suite thứ tự
    deterministic (cao/rộng/chu vi/diện tích tăng dần) với cap chia đều phần thời
    gian còn lại. Chỉ kéo dài ngân sách một lần khi suýt thêm được bộ tiếp theo
    (đặt được ≥90% mảnh của bộ nữa). Luôn giữ nghiệm tốt nhất đã kiểm chứng.
-6. **Verify toàn cục**: nghiệm tốt nhất được kiểm chứng trên đa giác thật
+7. **Verify toàn cục**: nghiệm tốt nhất được kiểm chứng trên đa giác thật
    (đủ bộ, trong biên, khe mọi cặp) trước khi xuất; nếu vi phạm thì thử ứng
    viên kế tiếp hoặc cắt bỏ bộ nguyên vẹn — không bao giờ xuất bố cục vi phạm.
    Mặc định khe an toàn SAFE = 1.03 mm; `--safe 2.03` chạy kịch bản khe 2 mm.
@@ -55,17 +62,18 @@ khoảng cách mọi cặp mảnh ≥ 1 mm (STRtree), đếm bộ hoàn chỉnh,
 
 | file | mảnh/bộ | UB diện tích | n | tỉ lệ dùng vải | thời gian |
 |------|---------|--------------|---|----------------|-----------|
-| set_000000 | 12 | 35 | **23** | 64.1% | 31.8 s |
-| set_000001 | 19 | 28 | **19** | 67.5% | 89.5 s |
-| set_000002 | 26 | 32 | **22** | 68.6% | 63.0 s |
-| set_000003 | 25 | 20 | **13** | 63.3% | 60.3 s |
-| set_000004 | 30 | 17 | **11** | 63.5% | 75.2 s |
-| set_000005 | 13 | 26 | **17** | 64.8% | 20.0 s |
-| set_000006 | 14 | 20 | **12** | 59.5% | 9.4 s |
-| set_000007 | 21 | 18 | **12** | 65.3% | 41.1 s |
+| set_000000 | 12 | 35 | **24** | 66.9% | 60.5 s |
+| set_000001 | 19 | 28 | **20** | 71.0% | 100.1 s |
+| set_000002 | 26 | 32 | **23** | 71.7% | 105.9 s |
+| set_000003 | 25 | 20 | **13** | 63.3% | 75.4 s |
+| set_000004 | 30 | 17 | **11** | 63.5% | 75.5 s |
+| set_000005 | 13 | 26 | **18** | 68.6% | 76.8 s |
+| set_000006 | 14 | 20 | **13** | 64.5% | 41.9 s |
+| set_000007 | 21 | 18 | **12** | 65.3% | 75.5 s |
 
-Tổng 129 bộ trên 8 file (bản v1: 128 bộ; racing seed cố định cứu thêm 1 bộ ở
-set_000007). Tất cả đều đạt kiểm chứng độc lập (đủ bộ, trong biên, khe nhỏ
+Tổng 134 bộ trên 8 file (bản v4: 129 bộ; trộn mảnh mixK nhắm đúng
+incumbent+1 bộ cứu thêm 1 bộ ở set_000000, 1, 2, 5, 6). Thời gian đo trên
+máy phát triển dùng chung nên cao hơn máy rảnh, vẫn trong giới hạn. Tất cả đều đạt kiểm chứng độc lập (đủ bộ, trong biên, khe nhỏ
 nhất thật 1.030–1.035 mm), xong trong giới hạn 110 s/bộ. Output đã kiểm
 chứng nằm ở `results/`. Đây là benchmark 8 file train đầu, chưa chạy toàn bộ
 1000 file.
