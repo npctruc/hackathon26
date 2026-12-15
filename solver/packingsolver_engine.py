@@ -125,6 +125,12 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default'):
         solution = output.solution
     except _FitFound:
         solution = saved.get("solution")
+    except Exception:
+        # PackingSolver can raise on degenerate boolean geometry
+        # (observed set_000006 K16: "face area is not positive");
+        # treat as a failed attempt so the schedule falls back
+        # instead of crashing the whole solve.
+        solution = saved.get("solution")
     elapsed = time.time() - t0
 
     if solution is None or solution.number_of_items() < expected:
