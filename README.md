@@ -95,23 +95,23 @@ mảnh), engine dự phòng và giao diện minh họa. Thư viện ngoài và g
 
 Benchmark v7 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
 cách đều), `--time-limit 110`, 4 tiến trình song song, verify độc lập từng
-file: **tổng 336 bộ, tỉ lệ dùng vải trung bình 75,22%, thấp nhất 71,50%
+file: **tổng 343 bộ, tỉ lệ dùng vải trung bình 76,46%, thấp nhất 72,08%
 (set_000450), không file nào dưới 70%**, khe nhỏ nhất thật ≥ 1,0300 mm,
 thời gian solver trung vị 50,9 s, tối đa 69,5 s. Bảng đầy đủ:
 `docs/benchmark-v7.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
 
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
-| set_000000 | **27** | 75,28% | 65,3 s |
-| set_000001 | **22** | 78,14% | 65,0 s |
-| set_000002 | **25** | 77,89% | 52,3 s |
-| set_000003 | **15** | 73,01% | 37,7 s |
-| set_000004 | **13** | 75,02% | 31,8 s |
-| set_000005 | **20** | 76,25% | 54,5 s |
-| set_000006 | **15** | 74,43% | 54,0 s |
-| set_000007 | **14** | 76,15% | 57,8 s |
+| set_000000 | **28** | 78,07% | ~102 s |
+| set_000001 | **22** | 78,14% | ~102 s |
+| set_000002 | **26** | 81,01% | ~102 s |
+| set_000003 | **16** | 77,88% | ~102 s |
+| set_000004 | **13** | 75,02% | ~102 s |
+| set_000005 | **20** | 76,25% | ~102 s |
+| set_000006 | **15** | 74,43% | ~102 s |
+| set_000007 | **14** | 76,15% | ~102 s |
 
-8 file đầu: tổng **151 bộ**, trung bình **75,8%** (bản v5 tự viết: 134 bộ,
+8 file đầu: tổng **154 bộ**, trung bình **76,7%** (bản v5 tự viết: 134 bộ,
 66,8%). Output đã kiểm chứng của 8 file đầu nằm ở `results/`.
 
 Kịch bản khe 2 mm (`--safe 2.03`, thử 4 file): set_000000 giữ 23 bộ,
@@ -138,6 +138,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v9.md benchmark v9 trên 20 file chuẩn
 docs/benchmark-v7.md benchmark v7 trên 20 file chuẩn
 requirements.txt     packingsolver==0.1.1446 (MIT)
 ```

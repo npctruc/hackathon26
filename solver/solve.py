@@ -963,10 +963,10 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     set_safe(safe)
     t0 = time.time()
     try:
-        from packingsolver_engine import HAVE_PACKINGSOLVER, ps_attempt
+        from packingsolver_engine import HAVE_PACKINGSOLVER, ps_attempt, ps_race
     except Exception:
         try:
-            from solver.packingsolver_engine import HAVE_PACKINGSOLVER, ps_attempt
+            from solver.packingsolver_engine import HAVE_PACKINGSOLVER, ps_attempt, ps_race
         except Exception:
             HAVE_PACKINGSOLVER = False
     if not HAVE_PACKINGSOLVER:
@@ -982,7 +982,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     reserve = min(10.0, max(1.0, 0.05 * time_limit))
     hard = time_limit - reserve
     scale = time_limit / 110.0
-    ps_deadline = t0 + min(hard, 100 * scale)
+    ps_deadline = t0 + min(hard, 97 * scale)
     best_n, best_info = 0, []
 
     def attempt(k, budget):
@@ -1006,11 +1006,36 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         best_n, best_info = k, info
         return True
 
+    def attempt_race(k, budget):
+        nonlocal best_n, best_info
+        if k <= best_n or k > area_ub or budget <= 0:
+            return False
+        info, xmax, dt, scheme = ps_race(data, k, budget, safe=SAFE)
+        if verbose:
+            print(f"  race packingsolver K{k}: "
+                  f"{'fit '+str(scheme) if info else 'no fit'} "
+                  f"attempt={dt:.1f}s t={time.time() - t0:.1f}s")
+        if not info:
+            return False
+        ok, min_gap, msg = verify_info(data, info)
+        if not ok:
+            print(f"  WARNING packingsolver K{k} verify failed ({msg}); "
+                  f"discarding", file=sys.stderr)
+            return False
+        if verbose:
+            print(f"  verify: n={k} min_gap={min_gap:.4f} safe={SAFE:.2f} ok")
+        best_n, best_info = k, info
+        return True
+
+    # v9 schedule: K70 first attempt capped at 35s (median time-to-fit
+    # ~12s) to reserve the rest for a 3-scheme race on the climb attempt,
+    # which is where the weak files are decided (450K27 needs ~50s+
+    # additive; 25s climb caps in v7 never reached it).
     remaining = ps_deadline - time.time()
-    if attempt(k70, min(70 * scale, remaining)):
+    if attempt_race(k70, min(35 * scale, remaining)) or \
+            attempt_race(k70, ps_deadline - time.time()):
         while ps_deadline - time.time() > 8 * scale and best_n < area_ub:
-            if not attempt(best_n + 1,
-                           min(25 * scale, ps_deadline - time.time())):
+            if not attempt_race(best_n + 1, ps_deadline - time.time()):
                 break
     else:
         for k, cap in ((k70 - 1, 20 * scale), (k70 - 2, 15 * scale)):

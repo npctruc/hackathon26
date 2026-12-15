@@ -62,7 +62,7 @@ def _info_entry(piece, placed_verts):
     return (t, 0, placed_verts)
 
 
-def ps_attempt(data, k_sets, time_budget, safe=1.03):
+def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default'):
     """Try to pack exactly ``k_sets`` complete sets with PackingSolver.
 
     Returns ``(info, xmax, elapsed)`` on success (all items placed,
@@ -82,18 +82,31 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03):
     ib.set_item_item_minimum_spacing(float(safe))
     ib.add_bin_type(_psi.build_rectangle(0, L, 0, W), copies=1,
                     item_bin_minimum_spacing=0.0)
+    def _area(v):
+        return abs(sum(v[i][0]*v[(i+1)%len(v)][1]-v[(i+1)%len(v)][0]*v[i][1]
+                       for i in range(len(v))))/2
+    a_set = sum(_area(p["vertices"])*p["quantity"] for p in pieces)
     for p in pieces:
         copies = k_sets * p["quantity"]
+        profit = (_area(p["vertices"])/a_set if scheme == 'profit_area'
+                  else 1.0 / p["quantity"])
         ib.add_item_type(
             _psi.build_shape([tuple(v) for v in p["vertices"]]),
             copies=copies, copies_min=copies,
             allowed_rotations=[(0.0, 360.0, False)],
-            profit=1.0 / p["quantity"])
+            profit=profit)
     instance = ib.build()
 
     params = _psi.OptimizeParameters()
     params.time_limit = float(time_budget)
     params.verbosity_level = 0
+    if scheme in ('additive', 'additive_tight', 'profit_area'):
+        params.local_search_weighting_scheme = \
+            _psi.LocalSearchWeightingScheme.Additive
+    if scheme == 'additive_tight':
+        params.initial_maximum_approximation_ratio = 0.01
+        params.minimum_maximum_approximation_ratio = 0.001
+        params.maximum_approximation_ratio_factor = 0.5
 
     saved = {}
 
@@ -142,3 +155,62 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03):
     if len(info) != expected:
         return None, xmax, elapsed
     return info, xmax, elapsed
+
+
+def _race_worker(data, k_sets, time_budget, safe, scheme, queue):
+    try:
+        info, xmax, dt = ps_attempt(data, k_sets, time_budget, safe=safe,
+                                    scheme=scheme)
+        queue.put((scheme, info, xmax, dt))
+    except Exception as exc:  # worker must never hang the race
+        queue.put((scheme, None, None, 0.0))
+
+
+def ps_race(data, k_sets, time_budget, safe=1.03,
+            schemes=None):
+    """Race schemes in parallel processes; first fit wins, losers killed.
+
+    Each scheme wins different files (default: 950K22/003K16, additive:
+    450K27 -- v9-race), so racing the climb attempt is worth the extra
+    cores on a many-core machine. Falls back to a plain attempt when
+    multiprocessing is unavailable.
+    Returns (info, xmax, elapsed, winning_scheme)."""
+    import multiprocessing as mp
+    if schemes is None:
+        schemes = (('default', 'additive_tight', 'profit_area')
+                   if (os.cpu_count() or 1) >= 8
+                   else ('default', 'additive_tight'))
+    t0 = time.time()
+    try:
+        ctx = mp.get_context('spawn')
+        queue = ctx.Queue()
+        procs = [ctx.Process(target=_race_worker,
+                             args=(data, k_sets, time_budget, safe, sc, queue),
+                             daemon=True)
+                 for sc in schemes]
+        for pr in procs:
+            pr.start()
+    except Exception:
+        info, xmax, dt = ps_attempt(data, k_sets, time_budget, safe=safe)
+        return info, xmax, dt, 'default'
+    result = (None, None, time_budget, None)
+    deadline = t0 + time_budget + 5.0
+    finished = 0
+    while finished < len(procs) and time.time() < deadline:
+        try:
+            scheme, info, xmax, dt = queue.get(
+                timeout=max(0.1, deadline - time.time()))
+        except Exception:
+            break
+        finished += 1
+        if info:
+            result = (info, xmax, time.time() - t0, scheme)
+            break
+    for pr in procs:
+        if pr.is_alive():
+            pr.terminate()
+    for pr in procs:
+        pr.join(timeout=2)
+    if result[0] is None:
+        result = (None, None, time.time() - t0, None)
+    return result
