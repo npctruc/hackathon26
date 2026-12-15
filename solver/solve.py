@@ -985,11 +985,12 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     ps_deadline = t0 + min(hard, 97 * scale)
     best_n, best_info = 0, []
 
-    def attempt(k, budget):
+    def attempt(k, budget, scheme='default', bin_len=None):
         nonlocal best_n, best_info
         if k <= best_n or k > area_ub or budget <= 0:
             return False
-        info, xmax, dt = ps_attempt(data, k, budget, safe=SAFE)
+        info, xmax, dt = ps_attempt(data, k, budget, safe=SAFE,
+                                    scheme=scheme, bin_len=bin_len)
         if verbose:
             print(f"  run packingsolver K{k}: "
                   f"{'fit' if info else 'no fit'} xmax={xmax} "
@@ -1034,6 +1035,19 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     remaining = ps_deadline - time.time()
     if attempt_race(k70, min(35 * scale, remaining)) or \
             attempt_race(k70, ps_deadline - time.time()):
+        # Incumbent-first jump (v10): with the K70 incumbent secured, if
+        # K75 (sets for >=75% util) skips at least one intermediate rung
+        # and >=55s-scaled budget remains, jump straight to K75 solo
+        # additive_tight on a relaxed bin (1.1*L; callback still requires
+        # xmax <= L). A solo worker gets a full core -- racing schemes
+        # split CPU and never fit set_000450 K28, solo fits it in ~69s
+        # after a 16s K70. Failure keeps the incumbent; files where
+        # K75-best < 2 keep the v9 rung-by-rung climb unchanged.
+        k75 = min(area_ub, math.ceil(0.75 * data['L'] * data['W'] / A_set
+                                     - 1e-9))
+        if k75 >= best_n + 2 and ps_deadline - time.time() >= 55 * scale:
+            attempt(k75, ps_deadline - time.time(),
+                    scheme='additive_tight', bin_len=data['L'] * 1.1)
         while ps_deadline - time.time() > 8 * scale and best_n < area_ub:
             if not attempt_race(best_n + 1, ps_deadline - time.time()):
                 break

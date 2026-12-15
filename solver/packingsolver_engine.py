@@ -62,7 +62,8 @@ def _info_entry(piece, placed_verts):
     return (t, 0, placed_verts)
 
 
-def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default'):
+def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
+               bin_len=None):
     """Try to pack exactly ``k_sets`` complete sets with PackingSolver.
 
     Returns ``(info, xmax, elapsed)`` on success (all items placed,
@@ -80,7 +81,7 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default'):
     ib = _psi.InstanceBuilder()
     ib.set_objective(_psi.Objective.OpenDimensionX)
     ib.set_item_item_minimum_spacing(float(safe))
-    ib.add_bin_type(_psi.build_rectangle(0, L, 0, W), copies=1,
+    ib.add_bin_type(_psi.build_rectangle(0, bin_len or L, 0, W), copies=1,
                     item_bin_minimum_spacing=0.0)
     def _area(v):
         return abs(sum(v[i][0]*v[(i+1)%len(v)][1]-v[(i+1)%len(v)][0]*v[i][1]

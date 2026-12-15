@@ -93,12 +93,12 @@ mảnh), engine dự phòng và giao diện minh họa. Thư viện ngoài và g
 
 ## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker độc lập)
 
-Benchmark v7 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
-cách đều), `--time-limit 110`, 4 tiến trình song song, verify độc lập từng
-file: **tổng 343 bộ, tỉ lệ dùng vải trung bình 76,46%, thấp nhất 72,08%
-(set_000450), không file nào dưới 70%**, khe nhỏ nhất thật ≥ 1,0300 mm,
-thời gian solver trung vị 50,9 s, tối đa 69,5 s. Bảng đầy đủ:
-`docs/benchmark-v7.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
+Benchmark v10 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
+cách đều), `--time-limit 110`, chạy tuần tự từng file, verify độc lập từng
+file: **tổng 344 bộ, tỉ lệ dùng vải trung bình 76,60%, thấp nhất 72,08%
+(set_000550), không file nào dưới 70%**, khe nhỏ nhất thật ≥ 1,0300 mm,
+thời gian solver tối đa 100,6 s. Bảng đầy đủ:
+`docs/benchmark-v10.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
 
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
@@ -128,7 +128,7 @@ nên xếp ngang theo chiều dài vải hiệu quả nhất.
 
 ```
 solver/
-  solve.py     solver chính v7 hybrid (PackingSolver MIT + fallback tự viết)
+  solve.py     solver chính v10 hybrid (PackingSolver MIT + fallback tự viết)
   packingsolver_engine.py  tích hợp package chính thức packingsolver (MIT)
   checker.py   checker độc lập theo spec (cần Shapely)
   to_demo.py   chuyển output PDF-format sang định dạng nạp được của web demo
@@ -138,6 +138,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v10.md benchmark v10 trên 20 file chuẩn
 docs/benchmark-v9.md benchmark v9 trên 20 file chuẩn
 docs/benchmark-v7.md benchmark v7 trên 20 file chuẩn
 requirements.txt     packingsolver==0.1.1446 (MIT)
