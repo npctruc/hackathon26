@@ -982,7 +982,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     reserve = min(10.0, max(1.0, 0.05 * time_limit))
     hard = time_limit - reserve
     scale = time_limit / 110.0
-    ps_deadline = t0 + min(hard, 97 * scale)
+    ps_deadline = t0 + min(hard, 104 * scale)
     best_n, best_info = 0, []
 
     def attempt(k, budget, scheme='default', bin_len=None):
@@ -1049,7 +1049,22 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
             attempt(k75, ps_deadline - time.time(),
                     scheme='additive_tight', bin_len=data['L'] * 1.1)
         while ps_deadline - time.time() > 8 * scale and best_n < area_ub:
-            if not attempt_race(best_n + 1, ps_deadline - time.time()):
+            remaining = ps_deadline - time.time()
+            # Weak-file split climb: when incumbent util < 75% and budget
+            # is ample, cap the normal-bin climb (30% of remaining, 15-30s)
+            # and retry the
+            # same K on a relaxed 1.1*L bin (callback still requires
+            # xmax <= L). Bin-relaxed search fit set_000750 K9 where the
+            # normal bin never did; strong files keep the v11 full-budget
+            # climb untouched.
+            if (best_n * A_set / (data['L'] * data['W']) < 0.75
+                    and remaining > 50 * scale):
+                if attempt_race(best_n + 1, min(30 * scale, max(15 * scale, 0.3 * remaining))):
+                    continue
+                if not attempt(best_n + 1, ps_deadline - time.time(),
+                               scheme='default', bin_len=data['L'] * 1.1):
+                    break
+            elif not attempt_race(best_n + 1, remaining):
                 break
     else:
         for k, cap in ((k70 - 1, 20 * scale), (k70 - 2, 15 * scale)):
