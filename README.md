@@ -93,25 +93,25 @@ mảnh), engine dự phòng và giao diện minh họa. Thư viện ngoài và g
 
 ## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker độc lập)
 
-Benchmark v10 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
+Benchmark v11 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
 cách đều), `--time-limit 110`, chạy tuần tự từng file, verify độc lập từng
-file: **tổng 344 bộ, tỉ lệ dùng vải trung bình 76,60%, thấp nhất 72,08%
+file: **tổng 350 bộ, tỉ lệ dùng vải trung bình 77,70%, thấp nhất 72,08%
 (set_000550), không file nào dưới 70%**, khe nhỏ nhất thật ≥ 1,0300 mm,
-thời gian solver tối đa 100,6 s. Bảng đầy đủ:
-`docs/benchmark-v10.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
+thời gian solver tối đa ~98 s. Bảng đầy đủ:
+`docs/benchmark-v11.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
 
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
-| set_000000 | **28** | 78,07% | ~102 s |
-| set_000001 | **22** | 78,14% | ~102 s |
-| set_000002 | **26** | 81,01% | ~102 s |
-| set_000003 | **16** | 77,88% | ~102 s |
-| set_000004 | **13** | 75,02% | ~102 s |
-| set_000005 | **20** | 76,25% | ~102 s |
-| set_000006 | **15** | 74,43% | ~102 s |
-| set_000007 | **14** | 76,15% | ~102 s |
+| set_000000 | **29** | 80,85% | ~97 s |
+| set_000001 | **22** | 78,14% | ~97 s |
+| set_000002 | **27** | 84,12% | ~97 s |
+| set_000003 | **16** | 77,88% | ~97 s |
+| set_000004 | **14** | 80,79% | ~97 s |
+| set_000005 | **21** | 80,06% | ~97 s |
+| set_000006 | **15** | 74,43% | ~97 s |
+| set_000007 | **14** | 76,15% | ~97 s |
 
-8 file đầu: tổng **154 bộ**, trung bình **76,7%** (bản v5 tự viết: 134 bộ,
+8 file đầu: tổng **158 bộ**, trung bình **79,1%** (bản v5 tự viết: 134 bộ,
 66,8%). Output đã kiểm chứng của 8 file đầu nằm ở `results/`.
 
 Kịch bản khe 2 mm (`--safe 2.03`, thử 4 file): set_000000 giữ 23 bộ,
@@ -128,7 +128,7 @@ nên xếp ngang theo chiều dài vải hiệu quả nhất.
 
 ```
 solver/
-  solve.py     solver chính v10 hybrid (PackingSolver MIT + fallback tự viết)
+  solve.py     solver chính v11 hybrid (PackingSolver MIT + fallback tự viết)
   packingsolver_engine.py  tích hợp package chính thức packingsolver (MIT)
   checker.py   checker độc lập theo spec (cần Shapely)
   to_demo.py   chuyển output PDF-format sang định dạng nạp được của web demo
@@ -138,6 +138,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v11.md benchmark v11 trên 20 file chuẩn
 docs/benchmark-v10.md benchmark v10 trên 20 file chuẩn
 docs/benchmark-v9.md benchmark v9 trên 20 file chuẩn
 docs/benchmark-v7.md benchmark v7 trên 20 file chuẩn

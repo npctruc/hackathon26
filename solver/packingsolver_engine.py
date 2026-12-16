@@ -177,16 +177,20 @@ def ps_race(data, k_sets, time_budget, safe=1.03,
             schemes=None):
     """Race schemes in parallel processes; first fit wins, losers killed.
 
-    Each scheme wins different files (default: 950K22/003K16, additive:
-    450K27 -- v9-race), so racing the climb attempt is worth the extra
-    cores on a many-core machine. Falls back to a plain attempt when
-    multiprocessing is unavailable.
+    v11: on machines with fewer than 8 declared CPUs the climb attempt
+    runs solo 'default' -- racing a second worker splits the effective
+    CPU quota and measurably loses sets (20-file benchmark: solo
+    default 350 sets / 77.70% mean util vs 2-worker race 344 / 76.60%,
+    no file worse; the K75 jump attempt stays solo additive_tight).
+    Only a many-core machine (>= 8 CPUs) races three schemes, where
+    each worker can hold a full core. Falls back to a plain attempt
+    when multiprocessing is unavailable.
     Returns (info, xmax, elapsed, winning_scheme)."""
     import multiprocessing as mp
     if schemes is None:
         schemes = (('default', 'additive_tight', 'profit_area')
                    if (os.cpu_count() or 1) >= 8
-                   else ('default', 'additive_tight'))
+                   else ('default',))
     t0 = time.time()
     try:
         ctx = mp.get_context('spawn')
