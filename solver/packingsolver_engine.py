@@ -134,6 +134,7 @@ def effective_workers():
     if usable < 8 and not os.environ.get('HACKATHON_PROBE_FORCE'):
         _effective_workers = 1
         return _effective_workers
+    procs = []
     try:
         import multiprocessing as mp
         window = 0.6
@@ -156,11 +157,18 @@ def effective_workers():
         agg = 0
         for _ in procs:
             agg += queue.get(timeout=max(0.1, probe_deadline - time.time()))
+        # Shared join deadline: 7 sequential 2s joins could eat 14s
+        # of the solver budget if a burner ever hangs.
+        join_deadline = time.time() + 2.0
         for pr in procs:
-            pr.join(timeout=2)
+            pr.join(timeout=max(0.0, join_deadline - time.time()))
         ratio = agg / max(1, base)
     except Exception:
         ratio = 0.0
+    finally:
+        for pr in procs:
+            if pr.is_alive():
+                pr.terminate()
     if ratio < 3.5:
         workers = 1
     else:
