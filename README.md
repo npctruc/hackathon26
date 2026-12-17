@@ -118,9 +118,9 @@ process cha theo quỹ đạo excess(t), stage sai dấu vân tay bị cắt ở
 (5 file yếu + 3 đối chứng, verify độc lập PASS 8/8): set_000150
 8 → **9 bộ/83,31%**, set_000006 15 → **16 bộ/79,39%**, set_000550 giữ
 10/80,09%, set_000750 giữ 9/81,74%, set_000350 giữ 9/74,59% (file duy nhất
-còn chặn min 75%), đối chứng 000/002/007 không tụt. Chiếu lên bảng 20 file:
-354 bộ, TB ≈ 79,26%, min 74,59% — chờ bench lại 12 file còn lại để khẳng
-định. Chi tiết: `docs/benchmark-v15.md`.
+còn chặn min 75%), đối chứng 000/002/007 không tụt. Bảng 20 file v15 đã bench trọn bộ
+(12 file còn lại đo 2026-12-18, verify 20/20): **354 bộ, TB 79,26%,
+min 74,59% (set_000350)**. Chi tiết: `docs/benchmark-v15.md`.
 
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|

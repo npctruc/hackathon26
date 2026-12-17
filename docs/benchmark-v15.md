@@ -29,3 +29,22 @@ Chiếu lên bảng 20 file v13 (352 bộ, TB 78,55%, min 74,05%): +2 bộ →
 nguyên n — cascade cũng kích hoạt giữa chừng ở file có đương nhiệm < 75%
 nên 12 file đó phải bench lại trọn bộ trước khi khẳng định bảng 20 file
 v15. Mốc min 75% chưa đạt: set_000350 74,59% là file duy nhất còn chặn.
+
+## Bench bổ sung 12 file còn lại (2026-12-18, vòng 03:42)
+
+Đo end-to-end `--time-limit 110` tuần tự 12 file còn lại của bảng 20
+(001/003/004/005/050/100/250/450/500/650/850/950), verify độc lập
+PASS 12/12, min_gap >= 1,0300 mm, runtime <= 105,6 s: 10 file giữ
+nguyên n/util như v13. Hai file tụt trong lượt đầu dưới tải VM cao
+(set_000250 K34 thay K35 ở load 5,1; set_000450 K26 thay K28) đều
+fit lại đúng n khi đo lại lúc máy rảnh (450 K28 fit attempt 59,7 s;
+250 K35 fit attempt 39,7 s) — tụt do tranh CPU, không phải regression
+cascade. Bảng 20 file v15 chính thức: **354 bộ, TB 79,26%,
+min 74,59% (set_000350)**, verify 20/20. Mốc min 75% chưa đạt.
+
+Probe set_000350 K10 addtY1.08 (90 s, máy rảnh): excess giảm đều
+từng nấc 1,613 mm từ 120,00 mm (9,5 s) xuống 61,13 mm (77,3 s) rồi
+đứng yên tới 90 s; thang xấp xỉ mịn hơn (initial 0,005/min 0,00025)
+cho quỹ đạo giống hệt — solver deterministic theo spec, không có
+đa dạng seed. Layout excess 61,13 mm đã lưu scratch để thử LNS/defect
+vòng sau (hướng B được ChatGPT + Gemini cùng xếp số 1).
