@@ -107,10 +107,20 @@ bin nới trục X 1,02/1,10/1,04/1,03×L, trục Y 1,08/1,04×W...), worker thu
 có fit. Các spec yếu đã fit solo tái lập: set_000550 K10 (bin 1,02L),
 set_000750 K9 (1,10L), set_000150 K9 83,31% (1,04L, 72,8–80,1 s),
 set_000006 K16 79,39% (1,03L, 86,7–90,2 s). Máy < 8 nhân hoặc probe cho
-thấy quota CPU ẩn: giữ nguyên lịch solo v13 (đo lại 2026-12-17:
-set_000550 n=10/80,09%, set_000002 n=27/84,12%, verify độc lập PASS).
-Benchmark 20 file ở trên là của lịch solo v13; portfolio 8 nhân chưa có
-benchmark trọn bộ trên máy 8 nhân thật.
+thấy quota CPU ẩn: chạy lịch solo v15 dưới đây. Benchmark 20 file ở trên
+là của lịch solo v13; portfolio 8 nhân chưa có benchmark trọn bộ trên máy
+8 nhân thật.
+
+**v15 (solo cascade checkpoint):** file yếu (đương nhiệm < 75%) chạy tuần
+tự stage bin nới 1,03L → 1,10L → 1,04L → 1,02L với checkpoint watchdog ở
+process cha theo quỹ đạo excess(t), stage sai dấu vân tay bị cắt ở
+10–45 s để stage đúng factor còn đủ ngân sách fit. Đo 2026-12-18
+(5 file yếu + 3 đối chứng, verify độc lập PASS 8/8): set_000150
+8 → **9 bộ/83,31%**, set_000006 15 → **16 bộ/79,39%**, set_000550 giữ
+10/80,09%, set_000750 giữ 9/81,74%, set_000350 giữ 9/74,59% (file duy nhất
+còn chặn min 75%), đối chứng 000/002/007 không tụt. Chiếu lên bảng 20 file:
+354 bộ, TB ≈ 79,26%, min 74,59% — chờ bench lại 12 file còn lại để khẳng
+định. Chi tiết: `docs/benchmark-v15.md`.
 
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|

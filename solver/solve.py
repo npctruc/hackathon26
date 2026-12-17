@@ -964,12 +964,14 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     t0 = time.time()
     try:
         from packingsolver_engine import (HAVE_PACKINGSOLVER, ps_attempt,
+                                        ps_attempt_checked,
                                         ps_race, usable_cpus,
                                         effective_workers)
     except Exception:
         try:
             from solver.packingsolver_engine import (HAVE_PACKINGSOLVER,
-                                               ps_attempt, ps_race,
+                                               ps_attempt,
+                                               ps_attempt_checked, ps_race,
                                                usable_cpus,
                                                effective_workers)
         except Exception:
@@ -991,14 +993,21 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     best_n, best_info = 0, []
 
     def attempt(k, budget, scheme='default', bin_len=None,
-                abort_after=None, abort_xmax=None):
+                abort_after=None, abort_xmax=None,
+                abort_checkpoints=None, stall_abort=None):
         nonlocal best_n, best_info
         if k <= best_n or k > area_ub or budget <= 0:
             return False
-        info, xmax, dt = ps_attempt(data, k, budget, safe=SAFE,
-                                    scheme=scheme, bin_len=bin_len,
-                                    abort_after=abort_after,
-                                    abort_xmax=abort_xmax)
+        if abort_checkpoints or stall_abort:
+            info, xmax, dt = ps_attempt_checked(
+                data, k, budget, safe=SAFE, scheme=scheme,
+                bin_len=bin_len, abort_checkpoints=abort_checkpoints,
+                stall_abort=stall_abort)
+        else:
+            info, xmax, dt = ps_attempt(data, k, budget, safe=SAFE,
+                                        scheme=scheme, bin_len=bin_len,
+                                        abort_after=abort_after,
+                                        abort_xmax=abort_xmax)
         if verbose:
             print(f"  run packingsolver K{k}: "
                   f"{'fit' if info else 'no fit'} xmax={xmax} "
@@ -1152,18 +1161,43 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                     break
             elif (best_n * A_set / (data['L'] * data['W']) < 0.75
                     and remaining > 50 * scale):
-                if attempt_race(best_n + 1, min(8 * scale, remaining)):
+                if attempt_race(best_n + 1, min(3 * scale, remaining)):
                     continue
-                rem = ps_deadline - time.time()
-                if attempt(best_n + 1,
-                           min(45 * scale, max(10 * scale, rem - 45 * scale)),
-                           scheme='default', bin_len=data['L'] * 1.02,
-                           abort_after=30 * scale,
-                           abort_xmax=data['L'] * 1.0075):
+                k = best_n + 1
+                # Stage 1.03: only 006-like (excess 118mm@10s) survives
+                # checkpoint; 150/750 no complete, 550 excess ~180.
+                if attempt(k, ps_deadline - time.time(),
+                           scheme='default', bin_len=data['L'] * 1.03,
+                           abort_checkpoints=[
+                               (10 * scale, data['L'] + 140),
+                               (35 * scale, data['L'] + 70)]):
                     continue
-                if not attempt(best_n + 1, ps_deadline - time.time(),
-                               scheme='default', bin_len=data['L'] * 1.1):
+                if ps_deadline - time.time() <= 30 * scale:
                     break
+                # Stage 1.10: only 750-like (excess 122mm@12s) survives;
+                # 150 excess 221, 550 excess 172 at 12s.
+                if attempt(k, ps_deadline - time.time(),
+                           scheme='default', bin_len=data['L'] * 1.10,
+                           abort_checkpoints=[
+                               (12 * scale, data['L'] + 150)]):
+                    continue
+                if ps_deadline - time.time() <= 25 * scale:
+                    break
+                # Stage 1.04: 150 fits ~67s; 550 stalls at excess
+                # 37mm from 13s (no improvement), stall abort routes
+                # it to 1.02 with time to spare.
+                if attempt(k, ps_deadline - time.time(),
+                           scheme='default', bin_len=data['L'] * 1.04,
+                           abort_checkpoints=[
+                               (45 * scale, data['L'] + 15)],
+                           stall_abort=(data['L'] + 50, 15 * scale)):
+                    continue
+                if ps_deadline - time.time() <= 15 * scale:
+                    break
+                if attempt(k, ps_deadline - time.time(),
+                           scheme='default', bin_len=data['L'] * 1.02):
+                    continue
+                break
             elif not attempt_race(best_n + 1, remaining,
                                   specs=climb_specs if many_core else None):
                 break

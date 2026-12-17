@@ -183,7 +183,7 @@ def effective_workers():
 
 def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
                bin_len=None, abort_after=None, abort_xmax=None,
-               axis='x', bin_wid=None):
+               axis='x', bin_wid=None, progress_queue=None):
     """Try to pack exactly ``k_sets`` complete sets with PackingSolver.
 
     Returns ``(info, xmax, elapsed)`` on success (all items placed,
@@ -252,6 +252,11 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
         if sol.number_of_items() >= expected:
             if _dim(sol) < saved.get("best_xmax", 1e18):
                 saved["best_xmax"] = _dim(sol)
+                if progress_queue is not None:
+                    try:
+                        progress_queue.put(("progress", _dim(sol)))
+                    except Exception:
+                        pass
             if _dim(sol) <= dim_limit:
                 saved["solution"] = sol
                 raise _FitFound()
@@ -391,4 +396,111 @@ def ps_race(data, k_sets, time_budget, safe=1.03,
         pr.join(timeout=max(0.0, teardown_deadline + 1.0 - time.time()))
     if result[0] is None:
         result = (None, None, time.time() - t0, None)
+    return result
+
+
+def _checked_worker(data, k_sets, time_budget, safe, scheme, bin_len,
+                    queue):
+    try:
+        info, xmax, dt = ps_attempt(data, k_sets, time_budget, safe=safe,
+                                    scheme=scheme, bin_len=bin_len,
+                                    progress_queue=queue)
+        queue.put(("done", info, xmax, dt))
+    except Exception:
+        queue.put(("done", None, None, 0.0))
+
+
+def ps_attempt_checked(data, k_sets, time_budget, safe=1.03,
+                       scheme='default', bin_len=None,
+                       abort_checkpoints=None, stall_abort=None):
+    """ps_attempt in a child process with parent-side checkpoint
+    watchdog: new-solution callbacks can be far apart, so callback-only
+    slope aborts fire too late (observed abort due 35s firing at 83.8s;
+    a no-complete attempt never aborts). The child reports best
+    complete xmax improvements; the parent terminates it at each
+    checkpoint if the best complete xmax is still above xmax_max (or
+    none exists). Checkpoint forms:
+      (after_s, xmax_max)                 -- plain excess checkpoint
+      (after_s, xmax_max, from_s, drop)   -- abort only if best xmax
+          also dropped by less than `drop` mm since from_s (a fast
+          trajectory above xmax_max is kept: set_000150 at 1.035L has
+          excess 74.8mm at 30s but dropped 55mm since 15s and fits at
+          79s, while set_000550/750 stall above 65mm).
+    Returns (info, xmax, elapsed) like ps_attempt."""
+    import multiprocessing as mp
+    if not HAVE_PACKINGSOLVER or k_sets <= 0 or time_budget <= 0:
+        return None, None, 0.0
+    t0 = time.time()
+    try:
+        ctx = mp.get_context('spawn')
+        queue = ctx.Queue()
+        proc = ctx.Process(target=_checked_worker,
+                           args=(data, k_sets, time_budget, safe,
+                                 scheme, bin_len, queue),
+                           daemon=True)
+        proc.start()
+    except Exception:
+        return ps_attempt(data, k_sets, time_budget, safe=safe,
+                          scheme=scheme, bin_len=bin_len)
+    checkpoints = sorted(abort_checkpoints or [], key=lambda c: c[0])
+    best_xmax = None
+    history = []  # (elapsed, best_xmax) on each improvement
+    last_improve = 0.0
+    result = None
+    while result is None:
+        elapsed = time.time() - t0
+        if elapsed >= time_budget + 5.0:
+            break
+        # Stall abort (xmax_max, stall_s): a trajectory still far from
+        # fit with no improvement for stall_s is on a plateau (550 at
+        # 1.035L: excess 62.7mm, gaps 17.6s; 750: 78.0mm, gap 13.6s+;
+        # 150 keeps improving, max gap 10.8s, and fits).
+        if stall_abort and best_xmax is not None \
+                and best_xmax > stall_abort[0] \
+                and elapsed - last_improve >= stall_abort[1]:
+            result = (None, best_xmax, elapsed)
+            break
+        while checkpoints and elapsed >= checkpoints[0][0]:
+            cp = checkpoints.pop(0)
+            xmax_max = cp[1]
+            if best_xmax is None or best_xmax > xmax_max:
+                if len(cp) >= 4 and best_xmax is not None:
+                    from_s, min_drop = cp[2], cp[3]
+                    base = None
+                    for t_hist, x_hist in history:
+                        if t_hist <= from_s:
+                            base = x_hist
+                    if base is not None and base - best_xmax >= min_drop:
+                        continue  # fast trajectory: keep it
+                result = (None, best_xmax, elapsed)
+                break
+        if result is not None:
+            break
+        timeout = 0.25
+        if checkpoints:
+            timeout = min(timeout,
+                          max(0.01, checkpoints[0][0] - elapsed))
+        try:
+            msg = queue.get(timeout=timeout)
+        except Exception:
+            if not proc.is_alive():
+                break
+            continue
+        if msg[0] == "progress":
+            if best_xmax is None or msg[1] < best_xmax:
+                best_xmax = msg[1]
+                last_improve = time.time() - t0
+                history.append((last_improve, best_xmax))
+        elif msg[0] == "done":
+            _tag, info, xmax, _dt = msg
+            result = (info, xmax if xmax is not None else best_xmax,
+                      time.time() - t0)
+    if proc.is_alive():
+        proc.terminate()
+    proc.join(timeout=2)
+    if proc.is_alive():
+        proc.kill()
+        proc.join(timeout=2)
+    if result is None:
+        result = (None, best_xmax, time.time() - t0)
     return result
