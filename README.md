@@ -100,6 +100,18 @@ file: **tổng 352 bộ, tỉ lệ dùng vải trung bình 78,55%, thấp nhất
 thời gian solver tối đa ~106 s. Bảng đầy đủ:
 `docs/benchmark-v13.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
 
+**v14 (máy chấm nhiều nhân):** máy khai báo >= 8 CPU được probe thông lượng
+song song thật (~1,8 s); chỉ khi song song là thật solver mới chạy portfolio
+tối đa 7 worker (mỗi spec một nhân trọn ngân sách: bin nới trục X
+1,02/1,10/1,04/1,03×L, trục Y 1,04/1,08×W...), worker thua bị kill ngay khi
+có fit. Các spec yếu đã fit solo tái lập: set_000550 K10 (bin 1,02L),
+set_000750 K9 (1,10L), set_000150 K9 83,31% (1,04L, 72,8–80,1 s),
+set_000006 K16 79,39% (1,03L, 86,7–90,2 s). Máy < 8 nhân hoặc probe cho
+thấy quota CPU ẩn: giữ nguyên lịch solo v13 (đo lại 2026-12-17:
+set_000550 n=10/80,09%, set_000002 n=27/84,12%, verify độc lập PASS).
+Benchmark 20 file ở trên là của lịch solo v13; portfolio 8 nhân chưa có
+benchmark trọn bộ trên máy 8 nhân thật.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |

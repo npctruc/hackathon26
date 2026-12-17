@@ -62,8 +62,117 @@ def _info_entry(piece, placed_verts):
     return (t, 0, placed_verts)
 
 
+def usable_cpus():
+    # Judge machines may cap CPUs via affinity/cgroup while cpu_count()
+    # reports the host; affinity is the count workers can really use.
+    # HACKATHON_FORCE_CPUS overrides for scaled-down simulation tests.
+    forced = os.environ.get('HACKATHON_FORCE_CPUS')
+    if forced:
+        try:
+            return max(1, int(forced))
+        except ValueError:
+            pass
+    try:
+        n = len(os.sched_getaffinity(0))
+    except Exception:
+        n = os.cpu_count() or 1
+    # cgroup v2 CPU quota: affinity 8 with quota 4 is not an 8-core
+    # machine; effective CPUs = min(affinity, quota).
+    try:
+        with open('/sys/fs/cgroup/cpu.max') as f:
+            quota, period = f.read().split()
+        if quota != 'max':
+            n = min(n, max(1, int(int(quota) / int(period))))
+    except Exception:
+        pass
+    return max(1, n)
+
+
+def _probe_burn(window, queue):
+    t_end = time.time() + window
+    x = 0.0
+    n = 0
+    while time.time() < t_end:
+        for i in range(20000):
+            x += (i % 7) * 0.001
+        n += 20000
+    queue.put(n)
+
+
+_effective_workers = None
+
+
+def effective_workers():
+    """Worker count calibrated by measured parallel throughput.
+
+    usable_cpus() trusts affinity/cgroup quota, but a judge machine can
+    hide a CPU quota neither exposes (measured on a VM with affinity 4
+    and ~1.5-CPU quota: 7 burners aggregate only 1.2-1.9x one burner).
+    Racing 7 portfolio workers there splits the quota and loses sets,
+    so when >=8 CPUs are declared, probe first: burn 0.6s solo vs
+    0.6s on 7 processes (~1.8s wall incl. spawn). Aggregate ratio
+    <3.5 means the parallelism is not really there -> 1 worker (the
+    solo schedule); otherwise workers = min(7, floor(ratio*0.9)),
+    capped by usable-1. Machines declaring <8 CPUs skip the probe
+    entirely and keep the solo schedule at zero cost.
+    HACKATHON_PROBE_FORCE=1 probes anyway (simulation tests).
+    """
+    global _effective_workers
+    if _effective_workers is not None:
+        return _effective_workers
+    forced_workers = os.environ.get('HACKATHON_WORKERS')
+    if forced_workers:
+        try:
+            _effective_workers = max(1, int(forced_workers))
+            return _effective_workers
+        except ValueError:
+            pass
+    usable = usable_cpus()
+    if usable < 8 and not os.environ.get('HACKATHON_PROBE_FORCE'):
+        _effective_workers = 1
+        return _effective_workers
+    try:
+        import multiprocessing as mp
+        window = 0.6
+        # Solo baseline in-process (no spawn cost in the baseline).
+        t_end = time.time() + window
+        x = 0.0
+        base = 0
+        while time.time() < t_end:
+            for i in range(20000):
+                x += (i % 7) * 0.001
+            base += 20000
+        ctx = mp.get_context('fork' if 'fork' in mp.get_all_start_methods()
+                             else 'spawn')
+        queue = ctx.Queue()
+        procs = [ctx.Process(target=_probe_burn, args=(window, queue))
+                 for _ in range(7)]
+        for pr in procs:
+            pr.start()
+        probe_deadline = time.time() + window + 5.0
+        agg = 0
+        for _ in procs:
+            agg += queue.get(timeout=max(0.1, probe_deadline - time.time()))
+        for pr in procs:
+            pr.join(timeout=2)
+        ratio = agg / max(1, base)
+    except Exception:
+        ratio = 0.0
+    if ratio < 3.5:
+        workers = 1
+    else:
+        workers = min(7, int(ratio * 0.9))
+    _effective_workers = max(1, min(workers, usable - 1)) \
+        if usable >= 8 else workers
+    if os.environ.get('HACKATHON_PROBE_DEBUG'):
+        print(f"  probe: usable={usable} ratio={ratio:.2f} "
+              f"workers={_effective_workers}", file=sys.stderr)
+    return _effective_workers
+
+
 def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
-               bin_len=None, abort_after=None, abort_xmax=None):
+               bin_len=None, abort_after=None, abort_xmax=None,
+               axis='x', bin_wid=None):
     """Try to pack exactly ``k_sets`` complete sets with PackingSolver.
 
     Returns ``(info, xmax, elapsed)`` on success (all items placed,
@@ -79,10 +188,11 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
     expected = k_sets * sum(p["quantity"] for p in pieces)
 
     ib = _psi.InstanceBuilder()
-    ib.set_objective(_psi.Objective.OpenDimensionX)
+    ib.set_objective(_psi.Objective.OpenDimensionY if axis == 'y'
+                     else _psi.Objective.OpenDimensionX)
     ib.set_item_item_minimum_spacing(float(safe))
-    ib.add_bin_type(_psi.build_rectangle(0, bin_len or L, 0, W), copies=1,
-                    item_bin_minimum_spacing=0.0)
+    ib.add_bin_type(_psi.build_rectangle(0, bin_len or L, 0, bin_wid or W),
+                    copies=1, item_bin_minimum_spacing=0.0)
     def _area(v):
         return abs(sum(v[i][0]*v[(i+1)%len(v)][1]-v[(i+1)%len(v)][0]*v[i][1]
                        for i in range(len(v))))/2
@@ -108,15 +218,30 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
         params.initial_maximum_approximation_ratio = 0.01
         params.minimum_maximum_approximation_ratio = 0.001
         params.maximum_approximation_ratio_factor = 0.5
+    if scheme == 'default_xfine':
+        # Finer approximation ladder, multiplicative weighting kept:
+        # set_000150 K9 on Y1.04 reached excess 3.31mm in 60s vs
+        # 4.81mm default / 18.42mm coarse (2026-12-17 diag).
+        params.initial_maximum_approximation_ratio = 0.02
+        params.minimum_maximum_approximation_ratio = 0.0005
+        params.maximum_approximation_ratio_factor = 0.5
+    if scheme == 'default_manyhi':
+        params.many_items_in_bins_threshold = 64
+        params.many_items_in_section_threshold = 16
 
     saved = {}
+
+    dim_limit = W if axis == 'y' else L
+
+    def _dim(sol):
+        return sol.y_max() if axis == 'y' else sol.x_max()
 
     def _callback(output):
         sol = output.solution
         if sol.number_of_items() >= expected:
-            if sol.x_max() < saved.get("best_xmax", 1e18):
-                saved["best_xmax"] = sol.x_max()
-            if sol.x_max() <= L:
+            if _dim(sol) < saved.get("best_xmax", 1e18):
+                saved["best_xmax"] = _dim(sol)
+            if _dim(sol) <= dim_limit:
                 saved["solution"] = sol
                 raise _FitFound()
         # Slope abort (v13): a relaxed-bin attempt whose best complete
@@ -148,10 +273,10 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
     if solution is None or solution.number_of_items() < expected:
         xmax = None
         if solution is not None and solution.number_of_items() > 0:
-            xmax = solution.x_max()
+            xmax = _dim(solution)
         return None, xmax, elapsed
-    xmax = solution.x_max()
-    if xmax > L:
+    xmax = _dim(solution)
+    if xmax > dim_limit:
         return None, xmax, elapsed
 
     info = []
@@ -175,13 +300,16 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
     return info, xmax, elapsed
 
 
-def _race_worker(data, k_sets, time_budget, safe, scheme, queue):
+def _race_worker(data, k_sets, time_budget, safe, spec, queue):
+    # spec: (label, scheme, bin_len, axis, bin_wid)
+    label, scheme, bin_len, axis, bin_wid = spec
     try:
         info, xmax, dt = ps_attempt(data, k_sets, time_budget, safe=safe,
-                                    scheme=scheme)
-        queue.put((scheme, info, xmax, dt))
-    except Exception as exc:  # worker must never hang the race
-        queue.put((scheme, None, None, 0.0))
+                                    scheme=scheme, bin_len=bin_len,
+                                    axis=axis, bin_wid=bin_wid)
+        queue.put((label, info, xmax, dt))
+    except Exception:  # worker must never hang the race
+        queue.put((label, None, None, 0.0))
 
 
 def ps_race(data, k_sets, time_budget, safe=1.03,
@@ -200,8 +328,16 @@ def ps_race(data, k_sets, time_budget, safe=1.03,
     import multiprocessing as mp
     if schemes is None:
         schemes = (('default', 'additive_tight', 'profit_area')
-                   if (os.cpu_count() or 1) >= 8
+                   if effective_workers() >= 3
                    else ('default',))
+    # Normalize plain scheme names to portfolio specs.
+    specs = []
+    for sc in schemes:
+        if isinstance(sc, str):
+            specs.append((sc, sc, None, 'x', None))
+        else:
+            specs.append(sc)
+    schemes = specs
     t0 = time.time()
     try:
         ctx = mp.get_context('spawn')
@@ -216,7 +352,7 @@ def ps_race(data, k_sets, time_budget, safe=1.03,
         info, xmax, dt = ps_attempt(data, k_sets, time_budget, safe=safe)
         return info, xmax, dt, 'default'
     result = (None, None, time_budget, None)
-    deadline = t0 + time_budget + 5.0
+    deadline = t0 + time_budget + 2.0
     finished = 0
     while finished < len(procs) and time.time() < deadline:
         try:
@@ -228,11 +364,20 @@ def ps_race(data, k_sets, time_budget, safe=1.03,
         if info:
             result = (info, xmax, time.time() - t0, scheme)
             break
+    # Hard-kill losers so their cores return to the next stage at once,
+    # inside one shared teardown deadline: joining 7 processes with a
+    # per-process timeout could otherwise overrun the solver cap.
+    teardown_deadline = time.time() + 3.0
     for pr in procs:
         if pr.is_alive():
             pr.terminate()
     for pr in procs:
-        pr.join(timeout=2)
+        pr.join(timeout=max(0.0, teardown_deadline - time.time()))
+    for pr in procs:
+        if pr.is_alive() and hasattr(pr, 'kill'):
+            pr.kill()
+    for pr in procs:
+        pr.join(timeout=max(0.0, teardown_deadline + 1.0 - time.time()))
     if result[0] is None:
         result = (None, None, time.time() - t0, None)
     return result

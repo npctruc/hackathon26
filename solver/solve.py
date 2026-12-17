@@ -963,10 +963,15 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     set_safe(safe)
     t0 = time.time()
     try:
-        from packingsolver_engine import HAVE_PACKINGSOLVER, ps_attempt, ps_race
+        from packingsolver_engine import (HAVE_PACKINGSOLVER, ps_attempt,
+                                        ps_race, usable_cpus,
+                                        effective_workers)
     except Exception:
         try:
-            from solver.packingsolver_engine import HAVE_PACKINGSOLVER, ps_attempt, ps_race
+            from solver.packingsolver_engine import (HAVE_PACKINGSOLVER,
+                                               ps_attempt, ps_race,
+                                               usable_cpus,
+                                               effective_workers)
         except Exception:
             HAVE_PACKINGSOLVER = False
     if not HAVE_PACKINGSOLVER:
@@ -1010,11 +1015,12 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         best_n, best_info = k, info
         return True
 
-    def attempt_race(k, budget):
+    def attempt_race(k, budget, specs=None):
         nonlocal best_n, best_info
         if k <= best_n or k > area_ub or budget <= 0:
             return False
-        info, xmax, dt, scheme = ps_race(data, k, budget, safe=SAFE)
+        info, xmax, dt, scheme = ps_race(data, k, budget, safe=SAFE,
+                                         schemes=specs)
         if verbose:
             print(f"  race packingsolver K{k}: "
                   f"{'fit '+str(scheme) if info else 'no fit'} "
@@ -1035,9 +1041,71 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     # ~12s) to reserve the rest for a 3-scheme race on the climb attempt,
     # which is where the weak files are decided (450K27 needs ~50s+
     # additive; 25s climb caps in v7 never reached it).
+    # v14 (8-core judge machine): on >=8 effective CPUs every stage runs
+    # a 7-worker portfolio (main process only waits; 7 not 8 leaves
+    # headroom for memory/thermal contention). Each portfolio contains
+    # the exact v13 winning spec for that stage, so on a true 8-core
+    # machine the winner keeps a full core and the extra workers only
+    # add trajectory diversity. Machines <8 CPUs keep the v13 solo
+    # schedule unchanged. Specs: (label, scheme, bin_len, axis, bin_wid).
+    # HACKATHON_MANY_CORE_MIN only lowers the threshold for scaled-down
+    # simulation on fewer cores (worker count scales with it); the
+    # production default stays 8 so <8-core machines keep v13 solo.
+    import os as _os
+    # Worker count is calibrated by a throughput probe when >=8 CPUs
+    # are declared (a hidden quota makes affinity lie; see
+    # effective_workers). <8 declared CPUs: probe skipped, solo v13.
+    n_workers = effective_workers()
+    many_core = n_workers >= 3
+    L, W = data['L'], data['W']
+    # Ordered by proven value so a probe-calibrated worker count below
+    # 7 still keeps the specs that actually fit weak files.
+    weak_specs = [
+        ('defX1.02', 'default', L * 1.02, 'x', None),        # fits 550K10
+        ('defX1.10', 'default', L * 1.10, 'x', None),        # fits 750K9
+        ('defX1.04', 'default', L * 1.04, 'x', None),        # fits 150K9 solo 72.8-80.1s (replicated 2026-12-17)
+        ('defX1.03', 'default', L * 1.03, 'x', None),        # fits 006K16 solo 86.7-90.2s (replicated 2026-12-17)
+        ('defY1.04', 'default', None, 'y', W * 1.04),        # 150 excess 3.3mm
+        ('xfineY1.04', 'default_xfine', None, 'y', W * 1.04),
+        ('xfineY1.08', 'default_xfine', None, 'y', W * 1.08),  # 350 excess 72.1mm
+    ][:n_workers]
+    # Strong-file climb: v13 races plain default (<8) / 3 schemes (>=8)
+    # on the exact bin; keep that exact spec first, then relaxed bins.
+    climb_specs = [
+        ('defX1.00', 'default', None, 'x', None),
+        ('addtX1.10', 'additive_tight', L * 1.10, 'x', None),
+        ('defX1.02', 'default', L * 1.02, 'x', None),
+        ('defX1.10', 'default', L * 1.10, 'x', None),
+        ('addtX1.00', 'additive_tight', None, 'x', None),
+        ('defY1.04', 'default', None, 'y', W * 1.04),
+        ('profitX1.00', 'profit_area', None, 'x', None),
+    ][:n_workers]
+    # K70 stage: exact-bin 3 schemes first (current >=8 behaviour),
+    # then relaxed-bin trajectories that can fit K70 sooner and free
+    # budget for the climb.
+    k70_specs = [
+        ('defX1.00', 'default', None, 'x', None),
+        ('addtX1.00', 'additive_tight', None, 'x', None),
+        ('profitX1.00', 'profit_area', None, 'x', None),
+        ('defX1.02', 'default', L * 1.02, 'x', None),
+        ('defX1.10', 'default', L * 1.10, 'x', None),
+        ('defY1.04', 'default', None, 'y', W * 1.04),
+        ('addtX1.10', 'additive_tight', L * 1.10, 'x', None),
+    ][:n_workers]
+    jump_specs = [
+        ('addtX1.10', 'additive_tight', L * 1.10, 'x', None),  # v13 jump
+        ('defX1.02', 'default', L * 1.02, 'x', None),
+        ('defX1.10', 'default', L * 1.10, 'x', None),
+        ('defY1.04', 'default', None, 'y', W * 1.04),
+        ('addtX1.02', 'additive_tight', L * 1.02, 'x', None),
+        ('profitX1.02', 'profit_area', L * 1.02, 'x', None),
+        ('addtY1.05', 'additive_tight', None, 'y', W * 1.05),
+    ][:n_workers]
     remaining = ps_deadline - time.time()
-    if attempt_race(k70, min(35 * scale, remaining)) or \
-            attempt_race(k70, ps_deadline - time.time()):
+    if attempt_race(k70, min(35 * scale, remaining),
+                    specs=k70_specs if many_core else None) or \
+            attempt_race(k70, ps_deadline - time.time(),
+                         specs=k70_specs if many_core else None):
         # Incumbent-first jump (v10): with the K70 incumbent secured, if
         # K75 (sets for >=75% util) skips at least one intermediate rung
         # and >=55s-scaled budget remains, jump straight to K75 solo
@@ -1049,8 +1117,12 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         k75 = min(area_ub, math.ceil(0.75 * data['L'] * data['W'] / A_set
                                      - 1e-9))
         if k75 >= best_n + 2 and ps_deadline - time.time() >= 55 * scale:
-            attempt(k75, ps_deadline - time.time(),
-                    scheme='additive_tight', bin_len=data['L'] * 1.1)
+            if many_core:
+                attempt_race(k75, ps_deadline - time.time(),
+                             specs=jump_specs)
+            else:
+                attempt(k75, ps_deadline - time.time(),
+                        scheme='additive_tight', bin_len=data['L'] * 1.1)
         while ps_deadline - time.time() > 8 * scale and best_n < area_ub:
             remaining = ps_deadline - time.time()
             # Weak-file split climb (v12, extended v13): when incumbent
@@ -1065,7 +1137,15 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
             # abort early and keep ~60s for the v12 1.1*L retry, which
             # fits set_000750 K9. Strong files keep the v11 full-budget
             # climb untouched.
-            if (best_n * A_set / (data['L'] * data['W']) < 0.75
+            if many_core and best_n * A_set / (data['L'] * data['W']) < 0.75:
+                # Weak file on 8 cores: all v13 retry trajectories (and
+                # the Y-axis ones) run at once for the whole remaining
+                # budget instead of sequentially splitting it; first
+                # fit wins, losers are hard-killed.
+                if not attempt_race(best_n + 1, remaining,
+                                    specs=weak_specs):
+                    break
+            elif (best_n * A_set / (data['L'] * data['W']) < 0.75
                     and remaining > 50 * scale):
                 if attempt_race(best_n + 1, min(8 * scale, remaining)):
                     continue
@@ -1079,7 +1159,8 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                 if not attempt(best_n + 1, ps_deadline - time.time(),
                                scheme='default', bin_len=data['L'] * 1.1):
                     break
-            elif not attempt_race(best_n + 1, remaining):
+            elif not attempt_race(best_n + 1, remaining,
+                                  specs=climb_specs if many_core else None):
                 break
     else:
         for k, cap in ((k70 - 1, 20 * scale), (k70 - 2, 15 * scale)):
