@@ -985,12 +985,15 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     ps_deadline = t0 + min(hard, 104 * scale)
     best_n, best_info = 0, []
 
-    def attempt(k, budget, scheme='default', bin_len=None):
+    def attempt(k, budget, scheme='default', bin_len=None,
+                abort_after=None, abort_xmax=None):
         nonlocal best_n, best_info
         if k <= best_n or k > area_ub or budget <= 0:
             return False
         info, xmax, dt = ps_attempt(data, k, budget, safe=SAFE,
-                                    scheme=scheme, bin_len=bin_len)
+                                    scheme=scheme, bin_len=bin_len,
+                                    abort_after=abort_after,
+                                    abort_xmax=abort_xmax)
         if verbose:
             print(f"  run packingsolver K{k}: "
                   f"{'fit' if info else 'no fit'} xmax={xmax} "
@@ -1050,16 +1053,28 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                     scheme='additive_tight', bin_len=data['L'] * 1.1)
         while ps_deadline - time.time() > 8 * scale and best_n < area_ub:
             remaining = ps_deadline - time.time()
-            # Weak-file split climb: when incumbent util < 75% and budget
-            # is ample, cap the normal-bin climb (30% of remaining, 15-30s)
-            # and retry the
-            # same K on a relaxed 1.1*L bin (callback still requires
-            # xmax <= L). Bin-relaxed search fit set_000750 K9 where the
-            # normal bin never did; strong files keep the v11 full-budget
+            # Weak-file split climb (v12, extended v13): when incumbent
+            # util < 75% and budget is ample, cap the normal-bin climb
+            # at 8s and retry the same K on relaxed bins (callback
+            # still requires xmax <= L). v13 tries a barely-relaxed
+            # 1.02*L bin first (cap 45s, slope-abort at 30s if the best
+            # complete xmax is still > 1.0075*L): the tight relaxation
+            # keeps geometric pressure and fit set_000550 K10 in ~37s
+            # where 1.1*L never got below xmax 6031mm, while files on a
+            # losing 1.02 trajectory (set_000750: xmax 6065mm at 30s)
+            # abort early and keep ~60s for the v12 1.1*L retry, which
+            # fits set_000750 K9. Strong files keep the v11 full-budget
             # climb untouched.
             if (best_n * A_set / (data['L'] * data['W']) < 0.75
                     and remaining > 50 * scale):
-                if attempt_race(best_n + 1, min(30 * scale, max(15 * scale, 0.3 * remaining))):
+                if attempt_race(best_n + 1, min(8 * scale, remaining)):
+                    continue
+                rem = ps_deadline - time.time()
+                if attempt(best_n + 1,
+                           min(45 * scale, max(10 * scale, rem - 45 * scale)),
+                           scheme='default', bin_len=data['L'] * 1.02,
+                           abort_after=30 * scale,
+                           abort_xmax=data['L'] * 1.0075):
                     continue
                 if not attempt(best_n + 1, ps_deadline - time.time(),
                                scheme='default', bin_len=data['L'] * 1.1):

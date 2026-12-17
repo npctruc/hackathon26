@@ -63,7 +63,7 @@ def _info_entry(piece, placed_verts):
 
 
 def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
-               bin_len=None):
+               bin_len=None, abort_after=None, abort_xmax=None):
     """Try to pack exactly ``k_sets`` complete sets with PackingSolver.
 
     Returns ``(info, xmax, elapsed)`` on success (all items placed,
@@ -113,8 +113,19 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
 
     def _callback(output):
         sol = output.solution
-        if sol.number_of_items() >= expected and sol.x_max() <= L:
-            saved["solution"] = sol
+        if sol.number_of_items() >= expected:
+            if sol.x_max() < saved.get("best_xmax", 1e18):
+                saved["best_xmax"] = sol.x_max()
+            if sol.x_max() <= L:
+                saved["solution"] = sol
+                raise _FitFound()
+        # Slope abort (v13): a relaxed-bin attempt whose best complete
+        # xmax is still far from L after abort_after seconds is on a
+        # losing trajectory; stop it so the caller can spend the rest
+        # of the budget on a different bin width.
+        if (abort_after is not None and abort_xmax is not None
+                and time.time() - t0 > abort_after
+                and saved.get("best_xmax", 1e18) > abort_xmax):
             raise _FitFound()
 
     params.new_solution_callback = _callback

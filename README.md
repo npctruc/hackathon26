@@ -93,12 +93,12 @@ mảnh), engine dự phòng và giao diện minh họa. Thư viện ngoài và g
 
 ## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker độc lập)
 
-Benchmark v12 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
+Benchmark v13 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
 cách đều), `--time-limit 110`, chạy tuần tự từng file, verify độc lập từng
-file: **tổng 351 bộ, tỉ lệ dùng vải trung bình 78,15%, thấp nhất 72,08%
-(set_000550), không file nào dưới 70%**, khe nhỏ nhất thật ≥ 1,0300 mm,
+file: **tổng 352 bộ, tỉ lệ dùng vải trung bình 78,55%, thấp nhất 74,05%
+(set_000150), không file nào dưới 70%**, khe nhỏ nhất thật ≥ 1,0300 mm,
 thời gian solver tối đa ~106 s. Bảng đầy đủ:
-`docs/benchmark-v12.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
+`docs/benchmark-v13.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
 
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
