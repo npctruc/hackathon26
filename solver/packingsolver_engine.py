@@ -113,7 +113,10 @@ def effective_workers():
     0.6s on 7 processes (~1.8s wall incl. spawn). Aggregate ratio
     <3.5 means the parallelism is not really there -> 1 worker (the
     solo schedule); otherwise workers = min(7, floor(ratio*0.9)),
-    capped by usable-1. Machines declaring <8 CPUs skip the probe
+    capped by usable-1. With 7 burners ratio <= ~7, so this yields at
+    most 6 workers (typically 5): portfolio spec lists must order by
+    proven value with that reachable count in mind. Machines
+    declaring <8 CPUs skip the probe
     entirely and keep the solo schedule at zero cost.
     HACKATHON_PROBE_FORCE=1 probes anyway (simulation tests).
     """

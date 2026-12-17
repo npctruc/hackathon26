@@ -1042,8 +1042,8 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     # which is where the weak files are decided (450K27 needs ~50s+
     # additive; 25s climb caps in v7 never reached it).
     # v14 (8-core judge machine): on >=8 effective CPUs every stage runs
-    # a 7-worker portfolio (main process only waits; 7 not 8 leaves
-    # headroom for memory/thermal contention). Each portfolio contains
+    # a probe-calibrated portfolio of up to 6 workers (main process only
+    # waits; headroom for memory/thermal contention). Each portfolio contains
     # the exact v13 winning spec for that stage, so on a true 8-core
     # machine the winner keeps a full core and the extra workers only
     # add trajectory diversity. Machines <8 CPUs keep the v13 solo
@@ -1065,9 +1065,14 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         ('defX1.10', 'default', L * 1.10, 'x', None),        # fits 750K9
         ('defX1.04', 'default', L * 1.04, 'x', None),        # fits 150K9 solo 72.8-80.1s (replicated 2026-12-17)
         ('defX1.03', 'default', L * 1.03, 'x', None),        # fits 006K16 solo 86.7-90.2s (replicated 2026-12-17)
+        # 350's best spec must sit inside the probe-reachable worker
+        # count: the probe burns 7 processes, so ratio <= ~7 and
+        # floor(ratio*0.9) <= 6 (typically 5 at ratio 6.0-6.6); a 7th
+        # spec would never run. The two Y1.04 specs below are backup
+        # trajectories for 150, already covered by defX1.04 above.
+        ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),  # 350 excess 61.1mm@105s (xfine 72.1, def 75.3; 2026-12-17)
         ('defY1.04', 'default', None, 'y', W * 1.04),        # 150 excess 3.3mm
         ('xfineY1.04', 'default_xfine', None, 'y', W * 1.04),
-        ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),  # 350 excess 61.1mm@105s (xfine 72.1, def 75.3; 2026-12-17)
     ][:n_workers]
     # Strong-file climb: v13 races plain default (<8) / 3 schemes (>=8)
     # on the exact bin; keep that exact spec first, then relaxed bins.

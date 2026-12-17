@@ -102,8 +102,8 @@ thời gian solver tối đa ~106 s. Bảng đầy đủ:
 
 **v14 (máy chấm nhiều nhân):** máy khai báo >= 8 CPU được probe thông lượng
 song song thật (~1,8 s); chỉ khi song song là thật solver mới chạy portfolio
-tối đa 7 worker (mỗi spec một nhân trọn ngân sách: bin nới trục X
-1,02/1,10/1,04/1,03×L, trục Y 1,04/1,08×W...), worker thua bị kill ngay khi
+tối đa 6 worker hiệu chuẩn theo probe (mỗi spec một nhân trọn ngân sách:
+bin nới trục X 1,02/1,10/1,04/1,03×L, trục Y 1,08/1,04×W...), worker thua bị kill ngay khi
 có fit. Các spec yếu đã fit solo tái lập: set_000550 K10 (bin 1,02L),
 set_000750 K9 (1,10L), set_000150 K9 83,31% (1,04L, 72,8–80,1 s),
 set_000006 K16 79,39% (1,03L, 86,7–90,2 s). Máy < 8 nhân hoặc probe cho
