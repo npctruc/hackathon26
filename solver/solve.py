@@ -1067,7 +1067,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         ('defX1.03', 'default', L * 1.03, 'x', None),        # fits 006K16 solo 86.7-90.2s (replicated 2026-12-17)
         ('defY1.04', 'default', None, 'y', W * 1.04),        # 150 excess 3.3mm
         ('xfineY1.04', 'default_xfine', None, 'y', W * 1.04),
-        ('xfineY1.08', 'default_xfine', None, 'y', W * 1.08),  # 350 excess 72.1mm
+        ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),  # 350 excess 61.1mm@105s (xfine 72.1, def 75.3; 2026-12-17)
     ][:n_workers]
     # Strong-file climb: v13 races plain default (<8) / 3 schemes (>=8)
     # on the exact bin; keep that exact spec first, then relaxed bins.
