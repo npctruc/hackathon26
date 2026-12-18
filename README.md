@@ -93,12 +93,16 @@ mảnh), engine dự phòng và giao diện minh họa. Thư viện ngoài và g
 
 ## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker độc lập)
 
-Benchmark v13 trên **20 file chuẩn** (8 file train đầu + 12 file phân tầng
-cách đều), `--time-limit 110`, chạy tuần tự từng file, verify độc lập từng
-file: **tổng 352 bộ, tỉ lệ dùng vải trung bình 78,55%, thấp nhất 74,05%
-(set_000150), không file nào dưới 70%**, khe nhỏ nhất thật ≥ 1,0300 mm,
-thời gian solver tối đa ~106 s. Bảng đầy đủ:
-`docs/benchmark-v13.md`. Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file.
+Benchmark hiện tại (v15 solo, v16/v17 chỉ thêm cơ chế máy >= 8 nhân chưa
+bench máy 8 nhân thật) trên **20 file chuẩn** (8 file train đầu + 12 file
+phân tầng cách đều), `--time-limit 110`, chạy tuần tự từng file, verify
+độc lập 20/20: **tổng 354 bộ, tỉ lệ dùng vải trung bình 79,26%, thấp
+nhất 74,59% (set_000350), set_000550 80,09%**, khe nhỏ nhất thật
+≥ 1,0300 mm, thời gian solver tối đa ~106 s. Chi tiết:
+`docs/benchmark-v15.md`, `docs/benchmark-v16.md`, `docs/benchmark-v17.md`.
+Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file; mốc min 75% chưa đạt
+(set_000350 chặn). Lịch sử: v13 đạt 352 bộ, TB 78,55%, min 74,05%
+(`docs/benchmark-v13.md`).
 
 **v14 (máy chấm nhiều nhân):** máy khai báo >= 8 CPU được probe thông lượng
 song song thật (~1,8 s); chỉ khi song song là thật solver mới chạy portfolio
@@ -146,10 +150,10 @@ Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59% (set_000350)** tới khi
 | set_000003 | **16** | 77,88% | ~97 s |
 | set_000004 | **14** | 80,79% | ~97 s |
 | set_000005 | **21** | 80,06% | ~97 s |
-| set_000006 | **15** | 74,43% | ~97 s |
+| set_000006 | **16** | 79,39% | ~97 s |
 | set_000007 | **14** | 76,15% | ~97 s |
 
-8 file đầu: tổng **158 bộ**, trung bình **79,1%** (bản v5 tự viết: 134 bộ,
+8 file đầu: tổng **159 bộ**, trung bình **79,67%** (bản v5 tự viết: 134 bộ,
 66,8%). Output đã kiểm chứng của 8 file đầu nằm ở `results/`.
 
 Kịch bản khe 2 mm (`--safe 2.03`, thử 4 file): set_000000 giữ 23 bộ,
@@ -166,7 +170,7 @@ nên xếp ngang theo chiều dài vải hiệu quả nhất.
 
 ```
 solver/
-  solve.py     solver chính v12 hybrid (PackingSolver MIT + fallback tự viết)
+  solve.py     solver chính v17 hybrid (PackingSolver MIT + fallback tự viết)
   packingsolver_engine.py  tích hợp package chính thức packingsolver (MIT)
   checker.py   checker độc lập theo spec (cần Shapely)
   to_demo.py   chuyển output PDF-format sang định dạng nạp được của web demo
@@ -176,6 +180,10 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v17.md benchmark/cơ chế v17 (speculative defX1.03, máy >= 8 nhân)
+docs/benchmark-v16.md benchmark/cơ chế v16 (band 75-78%, máy >= 8 nhân)
+docs/benchmark-v15.md benchmark v15 trên 20 file chuẩn (354 bộ)
+docs/benchmark-v13.md benchmark v13 trên 20 file chuẩn
 docs/benchmark-v12.md benchmark v12 trên 20 file chuẩn
 docs/benchmark-v11.md benchmark v11 trên 20 file chuẩn
 docs/benchmark-v10.md benchmark v10 trên 20 file chuẩn
