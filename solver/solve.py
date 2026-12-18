@@ -1083,6 +1083,26 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         ('defY1.04', 'default', None, 'y', W * 1.04),        # 150 excess 3.3mm
         ('xfineY1.04', 'default_xfine', None, 'y', W * 1.04),
     ][:n_workers]
+    # Next-weak band (v16, incumbent 75-78%): these files never got a
+    # relaxed-bin K+1 attempt before (weak cascade stopped at <75%).
+    # Probe 2026-12-18: set_000100 K17 defX1.03 FIT excess -2.74mm at
+    # 95.9s (verify min_gap 1.0311); addtY1.08 was the most stable spec
+    # across 100/007/950/450 (excess 16.5/31.7/24.1/105.5mm at 100/100/
+    # 100/65s). Order keeps proven band specs inside the probe-reachable
+    # worker count and retains the exact-bin climb spec as insurance.
+    # Order per multi-AI review 2026-12-18 (ChatGPT+Gemini+Qwen): the
+    # two proven trajectories first, exact-bin climb spec third as
+    # insurance, then wide-X and the only Y-axis spec; near-duplicate
+    # 1.02/1.04 last so a 5-worker probe cut keeps real diversity.
+    band_specs = [
+        ('defX1.03', 'default', L * 1.03, 'x', None),        # fits 100K17 probe
+        ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),
+        ('defX1.00', 'default', None, 'x', None),
+        ('defX1.10', 'default', L * 1.10, 'x', None),
+        ('defY1.04', 'default', None, 'y', W * 1.04),
+        ('defX1.04', 'default', L * 1.04, 'x', None),
+        ('defX1.02', 'default', L * 1.02, 'x', None),
+    ][:n_workers]
     # Strong-file climb: v13 races plain default (<8) / 3 schemes (>=8)
     # on the exact bin; keep that exact spec first, then relaxed bins.
     climb_specs = [
@@ -1151,13 +1171,18 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
             # abort early and keep ~60s for the v12 1.1*L retry, which
             # fits set_000750 K9. Strong files keep the v11 full-budget
             # climb untouched.
-            if many_core and best_n * A_set / (data['L'] * data['W']) < 0.75:
-                # Weak file on 8 cores: all v13 retry trajectories (and
-                # the Y-axis ones) run at once for the whole remaining
-                # budget instead of sequentially splitting it; first
-                # fit wins, losers are hard-killed.
-                if not attempt_race(best_n + 1, remaining,
-                                    specs=weak_specs):
+            if many_core and best_n * A_set / (data['L'] * data['W']) < 0.78:
+                # Weak/next-weak file on 8 cores: all retry trajectories
+                # run at once for the whole remaining budget instead of
+                # sequentially splitting it; first fit wins, losers are
+                # hard-killed. Incumbent is already secured, so the
+                # 75-78% band (v16) cannot regress n. Solo (<8 cores)
+                # keeps the v15 cascade/climb unchanged: a 95.9s probe
+                # trajectory does not fit after incumbent time solo.
+                specs = (weak_specs
+                         if best_n * A_set / (data['L'] * data['W']) < 0.75
+                         else band_specs)
+                if not attempt_race(best_n + 1, remaining, specs=specs):
                     break
             elif (best_n * A_set / (data['L'] * data['W']) < 0.75
                     and remaining > 50 * scale):

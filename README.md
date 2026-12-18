@@ -122,6 +122,14 @@ còn chặn min 75%), đối chứng 000/002/007 không tụt. Bảng 20 file v1
 (12 file còn lại đo 2026-12-18, verify 20/20): **354 bộ, TB 79,26%,
 min 74,59% (set_000350)**. Chi tiết: `docs/benchmark-v15.md`.
 
+**v16 (band 75–78% trên máy >= 8 nhân):** portfolio mở ngưỡng race K+1
+bin nới từ đương nhiệm < 75% lên < 78% (spec defX1.03/addtY1.08 trước,
+bin đúng thứ ba); đương nhiệm đã verify nên không tụt n, solo giữ v15.
+Probe solo set_000100 K17 defX1.03 fit excess −2,74 mm ở 95,9 s
+(verify min_gap 1,0311) nhưng race thật còn ~91 s nên chưa claim tăng
+bảng: vẫn **354 bộ, TB 79,26%, min 74,59% (set_000350)** tới khi đo
+trên máy 8 nhân thật. Chi tiết: `docs/benchmark-v16.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
