@@ -249,8 +249,7 @@ cũ (6003,27 mm) quay lại đúng plateau 3,27 mm. Bảng chưa đổi
 Kịch bản khe 2 mm (`--safe 2.03`, thử 4 file): set_000000 giữ 23 bộ,
 set_000002 còn 21, set_000005 còn 16, set_000007 còn 11 — khe 2 mm tốn
 khoảng 1 bộ/file. Đề thi ghi g = 1 mm nhưng buổi giải thích đề có nhắc
-2 mm; đội đã soạn câu hỏi BTC (`docs/cau-hoi-btc.md`) và giữ SAFE = 1.03 mm
-theo đề thi cho tới khi có xác nhận chính thức.
+2 mm; đội giữ SAFE = 1.03 mm theo đề thi cho tới khi có xác nhận chính thức.
 
 Nhận xét: mảnh train gần lồi (44% gần như lồi hoàn toàn, không có hình tròn trong
 1000 file train) nên hull là xấp xỉ tốt; mảnh dài/mỏng (dài trung vị 171 mm, ngắn 69 mm)

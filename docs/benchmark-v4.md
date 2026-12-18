@@ -67,8 +67,7 @@ là cách phân bổ ngân sách thời gian giữa các lần chạy (restart):
 
 Trong buổi giải thích đề của BTC có điểm chưa rõ: đề thi ghi khe tối thiểu
 giữa hai mảnh là 1 mm, nhưng phần trình bày có nhắc khoảng cách 2 mm (mỗi
-mảnh chừa 1 mm quanh rìa). Đội đã soạn câu hỏi gửi BTC
-(`docs/cau-hoi-btc.md`) và trong lúc chờ xác nhận, solver có tùy chọn
+mảnh chừa 1 mm quanh rìa). Trong lúc chờ xác nhận, solver có tùy chọn
 `--safe 2.03` để chạy với khe an toàn 2,03 mm. Thử trên 4 file:
 
 | File train | n với SAFE 1,03 | n với SAFE 2,03 |
