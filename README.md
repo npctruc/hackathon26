@@ -100,7 +100,7 @@ không đổi logic, chưa bench máy 8 nhân thật) trên **20 file chuẩn**
 độc lập 20/20: **tổng 354 bộ, tỉ lệ dùng vải trung bình 79,26%, thấp
 nhất 74,59% (set_000350), set_000550 80,09%**, khe nhỏ nhất thật
 ≥ 1,0300 mm, thời gian solver tối đa ~106 s. Chi tiết:
-`docs/benchmark-v15.md` … `docs/benchmark-v26.md`.
+`docs/benchmark-v15.md` … `docs/benchmark-v27.md`.
 Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file; mốc min 75% chưa đạt
 (set_000350 chặn). Lịch sử: v13 đạt 352 bộ, TB 78,55%, min 74,05%
 (`docs/benchmark-v13.md`).
@@ -232,6 +232,15 @@ cũ (6003,27 mm) quay lại đúng plateau 3,27 mm. Bảng chưa đổi
 **354 bộ, TB 79,26%, min 74,59% (set_000350)**. Chi tiết:
 `docs/benchmark-v26.md`.
 
+**v27 (compaction tự viết phá plateau 950):** ChatGPT/Gemini/Duck.ai
+cùng xếp compaction hạng 1. Module `solver/compaction.py` (penalty SA
+warm-start, thiên vị frontier, Shapely) nén nghiệm set_000950 K23 từ
+excess +9,28 mm xuống **−6,875 mm feasible trong 90 s, verify độc lập
+PASS min_gap 1,0307** — K23 fit được, plateau 3,27 mm không phải giới
+hạn hình học. Tốc độ nén ~0,5 mm/s từ seed xa; 350 K10 nén chậm, chưa
+cứu min. Chưa nối vào lịch chạy nên bảng chưa đổi **354 bộ, TB
+79,26%, min 74,59% (set_000350)**. Chi tiết: `docs/benchmark-v27.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -269,6 +278,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v27.md benchmark/cơ chế v27 (compaction phá plateau 950)
 docs/benchmark-v26.md benchmark/cơ chế v26 (seed-racing/SAFE/950 hai giai đoạn — reject)
 docs/benchmark-v25.md benchmark/cơ chế v25 (audit race + diagnostic 350)
 docs/benchmark-v24.md benchmark/cơ chế v24 (ejection FixedItem — reject)
