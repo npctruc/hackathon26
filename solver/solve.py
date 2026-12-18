@@ -1131,6 +1131,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                      and _spec_util <= 0.83
                      and (_spec_util <= 0.81 or _per_set <= 0.06))
     spec_handle = None
+    spec_compact_done = False
     spec_done = False
     spec_spawn_t = None
     spec_adaptive_killed = False
@@ -1187,7 +1188,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     def spec_check(timeout=0.0):
         # Poll speculative worker; accept a verified fit. Returns True
         # if best_n just became spec_k.
-        nonlocal spec_handle, spec_done, spec_adaptive_killed
+        nonlocal spec_handle, spec_done, spec_adaptive_killed, spec_compact_done
         if spec_handle is None:
             return False
         if best_n >= spec_k:
@@ -1213,6 +1214,43 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
             spec_kill('adaptive: excess>110mm/no complete at 65s')
             return False
         if res is None:
+            # v28 compaction final stage (multi-AI ranked #1
+            # 2026-12-18): spec snapshot excess<=15mm, incumbent at
+            # spec_k-1, >=28s left -> main process (the otherwise idle
+            # 8th core) runs penalty-ramp compaction on the snapshot
+            # while race/spec workers keep running; a fit is accepted
+            # only after the same independent verify_info as any
+            # PackingSolver fit. One shot; HACKATHON_COMPACTION=0 off.
+            snap = spec_handle.get('snapshot') if spec_handle else None
+            remaining = ps_deadline - time.time()
+            if (not spec_compact_done and snap is not None
+                    and best_n == spec_k - 1
+                    and snap[0] - L <= 15 and remaining >= 28 * scale
+                    and _os.environ.get('HACKATHON_COMPACTION', '1') != '0'):
+                spec_compact_done = True
+                secs = min(remaining - 3 * scale, 45 * scale)
+                if verbose:
+                    print(f"  compaction stage K{spec_k}: snapshot "
+                          f"excess={snap[0] - L:.2f}mm secs={secs:.0f} "
+                          f"t={time.time() - t0:.1f}s")
+                try:
+                    try:
+                        from compaction import compact_to_info
+                    except Exception:
+                        from solver.compaction import compact_to_info
+                    info_c = compact_to_info(
+                        data, snap[2], snap[1], secs, seed=1,
+                        label=f'compactK{spec_k}')
+                except Exception as exc:
+                    info_c = None
+                    if verbose:
+                        print(f"  compaction stage error: {exc}")
+                if info_c and spec_accept(info_c, 'compaction'):
+                    spec_kill('compaction fit')
+                    return True
+                if verbose:
+                    print(f"  compaction stage no fit "
+                          f"t={time.time() - t0:.1f}s")
             return False
         info, xmax, dt, label = res
         spec_handle = None

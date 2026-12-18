@@ -241,6 +241,17 @@ hạn hình học. Tốc độ nén ~0,5 mm/s từ seed xa; 350 K10 nén chậm,
 cứu min. Chưa nối vào lịch chạy nên bảng chưa đổi **354 bộ, TB
 79,26%, min 74,59% (set_000350)**. Chi tiết: `docs/benchmark-v27.md`.
 
+**v28 (compaction penalty-ramp + nối lịch):** ChatGPT/Gemini/Duck.ai
+cùng xếp penalty-ramp hạng 1, compaction riêng cho 350 hạng cuối.
+Ramp PEN 30→300 + cap excess −2 + early-stop: seed 950 K23 excess
+9,28 mm first-fit **49k moves** (control v27 ~198k moves), verify
+min_gap 1,0316; step lớn 2,0–2,5 tệ hơn. Đã nối vào lịch máy ≥8 nhân:
+spec worker gửi snapshot khi excess ≤30 mm, main process chạy
+compaction khi snapshot excess ≤15 mm và còn ≥28 s, nhận nghiệm sau
+verify độc lập (`HACKATHON_COMPACTION=0` để tắt; solo không đổi).
+Chưa có e2e 110 s sạch tải nên bảng chưa đổi **354 bộ, TB 79,26%,
+min 74,59% (set_000350)**. Chi tiết: `docs/benchmark-v28.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -278,6 +289,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v28.md benchmark/cơ chế v28 (compaction ramp + nối lịch snapshot)
 docs/benchmark-v27.md benchmark/cơ chế v27 (compaction phá plateau 950)
 docs/benchmark-v26.md benchmark/cơ chế v26 (seed-racing/SAFE/950 hai giai đoạn — reject)
 docs/benchmark-v25.md benchmark/cơ chế v25 (audit race + diagnostic 350)

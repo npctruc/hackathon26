@@ -9,8 +9,15 @@ Shapely distance + bbox grid; best feasible state tracked and verified
 independently (full bbox-pruned pairwise distance). Measured
 2026-12-18: set_000950 K23 seed excess +9.28mm -> -6.875mm feasible
 in 90s (verify min_gap 1.0307); ~0.5mm/s from a +94mm seed.
-Not yet wired into the solve schedule (pipeline split solver/compaction
-within 110s still to prove); table unchanged until then.
+v28: penalty ramp PEN 30->300 (geometric over the run) + excess cap
+-2mm + early stop on first feasible fit, wired into the schedule as a
+gated final stage on the speculative worker's snapshot (excess<=15mm).
+Measured 2026-12-18 from the 950 K23 seed excess 9.28mm under heavy
+CPU contention (load 3-17, ~870 moves/s vs ~2200 clean): ramp300/cap-2
+first fit 56.6s / 49k moves, ramp1000/cap-1 56.0s / 54k moves, vs
+~198k moves for the fixed-PEN30 v27 run; larger STEP0 (2.0-2.5) was
+worse (no fit in 60s). Multi-AI (ChatGPT/Gemini/Duck.ai) all ranked
+this repair ramp #1. Table claim still needs a clean 110s e2e run.
 
 Score = excess_mm + PEN*(gap violations + boundary violations)
         + 0.0005*mean(item xmax). Best feasible state tracked + verified
@@ -27,10 +34,13 @@ SAFE = 1.03
 PEN = float(os.environ.get('PEN','30'))
 MEAN_W = float(os.environ.get('MEAN_W','0.0005'))
 STEP0 = float(os.environ.get('STEP0','1.0'))
+PEN_END = float(os.environ.get('PEN_END','300'))
+CAP = float(os.environ.get('CAP','-2'))
 
 class Compact:
     def __init__(self, seed_path, data_path):
-        seed = json.load(open(seed_path)); data = json.load(open(data_path))
+        seed = seed_path if isinstance(seed_path, dict) else json.load(open(seed_path))
+        data = data_path if isinstance(data_path, dict) else json.load(open(data_path))
         self.axis = seed.get('axis', 'x')
         # internal: L = objective-axis limit, W = other-axis limit;
         # axis 'y' works in swapped coordinates (reflection, gaps preserved)
@@ -107,7 +117,7 @@ class Compact:
     def score(self, tv=None, tb=None):
         tv = self.total_viol if tv is None else tv
         tb = self.total_bound if tb is None else tb
-        return (max(max(self.xmax_i) - self.L, -5.0) + PEN * (tv + tb)
+        return (max(max(self.xmax_i) - self.L, CAP) + getattr(self, 'pen_cur', PEN) * (tv + tb)
                 + MEAN_W * sum(self.xmax_i) / self.n)
 
     def excess(self):
@@ -134,6 +144,9 @@ class Compact:
         frontier = []
         while time.time() - t0 < secs:
             frac = (time.time() - t0) / secs
+            self.pen_cur = PEN * (PEN_END / PEN) ** frac
+            if moves % 500 == 0:
+                cur = self.score()  # penalty changed; refresh baseline
             temp = 0.5 * (1 - frac) + 0.005
             step = STEP0 * (1 - frac) + 0.03
             if moves % 500 == 0:
@@ -190,6 +203,7 @@ class Compact:
                         first_fit = round(time.time() - t0, 1)
                         print(label, 'FIRST_FIT t', first_fit, 'excess',
                               round(best[0], 3), flush=True)
+                        break  # first feasible fit is the goal
             else:
                 self.xmax_i[i] = old_xmax
             if time.time() - t0 - last >= 15:
@@ -238,3 +252,27 @@ if __name__ == '__main__':
         print(label, 'verify_best', cp.verify_snapshot(best[1]), flush=True)
         if out_path:
             json.dump({'excess': best[0], 'items': best[1]}, open(out_path, 'w'))
+
+
+def compact_to_info(data, seed_items, axis, secs, seed=1, label='compact'):
+    """Run compaction on a PackingSolver snapshot; return solver info
+    entries [(piece_dict, 0, placed_verts), ...] on a verified fit
+    (excess<=0, min_gap>=SAFE, in bounds), else None."""
+    if Polygon is None or secs <= 0:
+        return None
+    cp = Compact({'axis': axis, 'items': seed_items}, data)
+    best = cp.run(secs, seed=seed, label=label)
+    if best is None or best[0] > 0:
+        return None
+    ver = cp.verify_snapshot(best[1])
+    if ver['gap_viol_pairs'] or ver['oob'] or ver['excess'] > 0:
+        return None
+    info = []
+    for it in best[1]:
+        piece = data['pieces'][it['type']]
+        verts = [tuple(v) for v in it['verts']]
+        minx = min(v[0] for v in verts); miny = min(v[1] for v in verts)
+        t = {'id': piece['id'], 'qty': piece['quantity'], 'verts': verts,
+             'rots': {0: {'off': (minx, miny), 'ang': 0.0}}, 'circle': None}
+        info.append((t, 0, verts))
+    return info

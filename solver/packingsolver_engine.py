@@ -255,6 +255,30 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
                 if progress_queue is not None:
                     try:
                         progress_queue.put(("progress", _dim(sol)))
+                        # v28: snapshot for the compaction final stage.
+                        # Only near-fit complete solutions, throttled to
+                        # >=1mm improvements, so the queue stays light.
+                        if (_dim(sol) <= dim_limit + 30
+                                and _dim(sol) < saved.get("snap_xmax", 1e18) - 1.0):
+                            items = []
+                            for bp in range(sol.number_of_different_bins()):
+                                sb = sol.bin(bp)
+                                for item in sb.items:
+                                    if item.mirror:
+                                        items = None
+                                        break
+                                    for _ in range(sb.copies):
+                                        items.append({
+                                            'type': item.item_type_id,
+                                            'angle': item.angle,
+                                            'x': item.bl_corner.x,
+                                            'y': item.bl_corner.y})
+                                if items is None:
+                                    break
+                            if items is not None and len(items) == expected:
+                                saved["snap_xmax"] = _dim(sol)
+                                progress_queue.put(
+                                    ("snapshot", _dim(sol), axis, items))
                     except Exception:
                         pass
             if _dim(sol) <= dim_limit:
@@ -636,6 +660,15 @@ def poll_race(handle, timeout=0.0):
             return None
         if msg[0] == 'progress':
             # Best complete xmax so far (v18 adaptive kill).
+            if (handle.get('best_xmax') is None
+                    or msg[1] < handle['best_xmax']):
+                handle['best_xmax'] = msg[1]
+            continue
+        if msg[0] == 'snapshot':
+            # v28 compaction seed: keep only the best complete snapshot.
+            if (handle.get('snapshot') is None
+                    or msg[1] < handle['snapshot'][0]):
+                handle['snapshot'] = (msg[1], msg[2], msg[3])
             if (handle.get('best_xmax') is None
                     or msg[1] < handle['best_xmax']):
                 handle['best_xmax'] = msg[1]
