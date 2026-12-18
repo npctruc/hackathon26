@@ -537,39 +537,57 @@ def start_race_workers(data, k_sets, time_budget, safe, specs,
 def poll_race(handle, timeout=0.0):
     """Wait up to timeout for a fit; returns (info, xmax, dt, label),
     (None, ...) when all workers finished without fit, or None if
-    still running."""
+    still running.
+
+    v19 (multi-AI review 2026-12-18): always drain every message
+    already queued, even with timeout=0. The old code returned None
+    immediately at timeout=0 without reading the queue, so
+    best_xmax stayed stale/None and a queued fit behind progress
+    messages could be lost to the adaptive kill / solve end."""
     if handle is None:
         return (None, None, 0.0, None)
+    import queue as _queue
     deadline = time.time() + max(0.0, timeout)
     while True:
         if handle['finished'] >= len(handle['procs']):
             return (None, None, time.time() - handle['t0'], None)
         wait = deadline - time.time()
-        if wait < 0:
-            return None
         try:
-            msg = handle['queue'].get(timeout=max(0.01, wait))
-            if msg[0] == 'progress':
-                # Best complete xmax so far (v18 adaptive kill).
-                if (handle.get('best_xmax') is None
-                        or msg[1] < handle['best_xmax']):
-                    handle['best_xmax'] = msg[1]
-                continue
-            label, info, xmax, dt = msg
+            if wait > 0:
+                msg = handle['queue'].get(timeout=wait)
+            else:
+                msg = handle['queue'].get_nowait()
+        except _queue.Empty:
+            if all(not pr.is_alive() for pr in handle['procs']):
+                # v19 hardening (multi-AI review): a worker that died
+                # without sending (crash) must not hang the race, but
+                # its queue feeder thread may flush a fit slightly
+                # after process death -- one bounded 0.3s grace drain
+                # before reconciling the missing workers as no-fit.
+                if (handle['finished'] < len(handle['procs'])
+                        and not handle.get('dead_drain_done')):
+                    handle['dead_drain_done'] = True
+                    deadline = max(deadline, time.time() + 0.3)
+                    continue
+                return (None, None, time.time() - handle['t0'], None)
+            return None
         except Exception:
             if all(not pr.is_alive() for pr in handle['procs']):
-                # Workers dead; one last non-blocking drain.
-                try:
-                    label, info, xmax, dt = handle['queue'].get_nowait()
-                except Exception:
-                    return (None, None, time.time() - handle['t0'], None)
-            else:
-                return None
+                return (None, None, time.time() - handle['t0'], None)
+            return None
+        if msg[0] == 'progress':
+            # Best complete xmax so far (v18 adaptive kill).
+            if (handle.get('best_xmax') is None
+                    or msg[1] < handle['best_xmax']):
+                handle['best_xmax'] = msg[1]
+            continue
+        label, info, xmax, dt = msg
         handle['finished'] += 1
         if info:
             return (info, xmax, time.time() - handle['t0'], label)
-        if timeout == 0:
-            return None
+        # No fit from this worker: keep draining queued messages;
+        # the loop returns None once the queue is empty (and the
+        # wait, if any, has expired) or no-fit when all finished.
 
 
 def kill_race(handle):
@@ -586,3 +604,10 @@ def kill_race(handle):
             pr.kill()
     for pr in handle['procs']:
         pr.join(timeout=max(0.0, teardown_deadline + 1.0 - time.time()))
+    # v19 hardening: release the queue feeder thread so a terminated
+    # worker's pipe cannot hang interpreter exit.
+    try:
+        handle['queue'].close()
+        handle['queue'].cancel_join_thread()
+    except Exception:
+        pass

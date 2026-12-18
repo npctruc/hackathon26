@@ -1032,8 +1032,50 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         nonlocal best_n, best_info
         if k <= best_n or k > area_ub or budget <= 0:
             return False
-        info, xmax, dt, scheme = ps_race(data, k, budget, safe=SAFE,
-                                         schemes=specs)
+        if specs:
+            # NOTE: spec_check is defined later in solve_file but
+            # attempt_race is only called after that definition
+            # (closure lookup at call time) -- keep that order.
+            # v19 (multi-AI review 2026-12-18): portfolio races run
+            # async so the speculative worker is polled during
+            # jump/climb/band races instead of only after a blocking
+            # ps_race returns -- a spec fit mid-race is accepted and
+            # the adaptive kill fires on time. Solo (specs=None)
+            # keeps the blocking ps_race path unchanged.
+            handle = start_race_workers(data, k, budget, SAFE, specs)
+            if handle is None:
+                info, xmax, dt, scheme = ps_race(
+                    data, k, budget, safe=SAFE, schemes=specs)
+            else:
+                info = xmax = scheme = None
+                dt = budget
+                # v19 hardening (multi-AI review): cap the race so
+                # budget + teardown (<=4s in kill_race) cannot
+                # overrun the solver time limit; reserve 4.5s.
+                race_deadline = min(time.time() + budget + 1.0,
+                                    t0 + time_limit - 4.5)
+                while time.time() < race_deadline:
+                    if spec_check():
+                        # Speculative fit accepted (best_n == spec_k
+                        # >= k); main race no longer needed.
+                        kill_race(handle)
+                        if verbose:
+                            print(f"  race packingsolver K{k}: "
+                                  f"superseded by speculative "
+                                  f"K{best_n} t={time.time() - t0:.1f}s")
+                        return True
+                    res = poll_race(handle, timeout=0.25)
+                    if res is not None:
+                        info, xmax, dt, scheme = res
+                        break
+                kill_race(handle)
+                # Final drain: a spec fit queued while the main race
+                # finished must not be lost.
+                if not info and spec_check():
+                    return True
+        else:
+            info, xmax, dt, scheme = ps_race(data, k, budget, safe=SAFE,
+                                             schemes=specs)
         if verbose:
             print(f"  race packingsolver K{k}: "
                   f"{'fit '+str(scheme) if info else 'no fit'} "

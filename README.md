@@ -93,13 +93,13 @@ mảnh), engine dự phòng và giao diện minh họa. Thư viện ngoài và g
 
 ## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker độc lập)
 
-Benchmark hiện tại (v15 solo, v16/v17 chỉ thêm cơ chế máy >= 8 nhân chưa
+Benchmark hiện tại (v15 solo, v16–v19 chỉ thêm cơ chế máy >= 8 nhân chưa
 bench máy 8 nhân thật) trên **20 file chuẩn** (8 file train đầu + 12 file
 phân tầng cách đều), `--time-limit 110`, chạy tuần tự từng file, verify
 độc lập 20/20: **tổng 354 bộ, tỉ lệ dùng vải trung bình 79,26%, thấp
 nhất 74,59% (set_000350), set_000550 80,09%**, khe nhỏ nhất thật
 ≥ 1,0300 mm, thời gian solver tối đa ~106 s. Chi tiết:
-`docs/benchmark-v15.md`, `docs/benchmark-v16.md`, `docs/benchmark-v17.md`.
+`docs/benchmark-v15.md` … `docs/benchmark-v19.md`.
 Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file; mốc min 75% chưa đạt
 (set_000350 chặn). Lịch sử: v13 đạt 352 bộ, TB 78,55%, min 74,05%
 (`docs/benchmark-v13.md`).
@@ -150,6 +150,15 @@ hoặc chưa có nghiệm hoàn chỉnh, core trả cho spec band tiếp theo.
 Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59% (set_000350)**.
 Chi tiết: `docs/benchmark-v18.md`.
 
+**v19 (async portfolio race + poll drain/hardening, máy >= 8 nhân):**
+portfolio race chạy async để worker speculative được poll giữa
+jump/climb/band race (fit nhận ngay, adaptive kill đúng hẹn);
+`poll_race` drain hết queue kể cả timeout=0; race deadline cap dự trữ
+teardown, worker crash được reconcile sau grace drain 0,3 s. Test
+tổng hợp 10/10 + cổng cơ chế set_000007 n=14/76,15% giữ nguyên,
+checker độc lập errors=0. Bảng chưa đổi **354 bộ, TB 79,26%, min
+74,59% (set_000350)**. Chi tiết: `docs/benchmark-v19.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -178,7 +187,7 @@ nên xếp ngang theo chiều dài vải hiệu quả nhất.
 
 ```
 solver/
-  solve.py     solver chính v17 hybrid (PackingSolver MIT + fallback tự viết)
+  solve.py     solver chính v19 hybrid (PackingSolver MIT + fallback tự viết)
   packingsolver_engine.py  tích hợp package chính thức packingsolver (MIT)
   checker.py   checker độc lập theo spec (cần Shapely)
   to_demo.py   chuyển output PDF-format sang định dạng nạp được của web demo
@@ -188,6 +197,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v19.md benchmark/cơ chế v19 (async race + poll drain, máy >= 8 nhân)
 docs/benchmark-v18.md benchmark/cơ chế v18 (adaptive kill speculative, máy >= 8 nhân)
 docs/benchmark-v17.md benchmark/cơ chế v17 (speculative defX1.03, máy >= 8 nhân)
 docs/benchmark-v16.md benchmark/cơ chế v16 (band 75-78%, máy >= 8 nhân)
