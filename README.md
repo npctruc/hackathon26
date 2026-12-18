@@ -261,6 +261,16 @@ seed 950 K23 42,2 s dưới tranh tải (v28: 56,6 s), verify min_gap
 Gate/lịch giữ nguyên, bảng chưa đổi **354 bộ, TB 79,26%, min 74,59%
 (set_000350)**. Chi tiết: `docs/benchmark-v29.md`.
 
+**v30 (quét cờ 350):** đa AI xếp quét cờ file yếu + tăng tốc
+compaction đứng đầu khi thiếu máy 8 nhân sạch. Solo đối chứng
+set_000350 K10 cùng máy/cùng ngày: manyhiY1.08 excess 83,15 mm
+@105 s hơn ctrl addtY1.08 97,47 mm (complete đầu 32,7 so với
+48,7 s; quota ~1,5 CPU nên chỉ claim thứ hạng tương đối, không so
+số tuyệt đối với diag v25). manyhiY1.08 vào vị trí 5 của weak
+race, addtY1.08 giữ vị trí 6; đương nhiệm secured trước race nên
+không tụt n, solo không đổi. Bảng chưa đổi **354 bộ, TB 79,26%,
+min 74,59% (set_000350)**. Chi tiết: `docs/benchmark-v30.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |

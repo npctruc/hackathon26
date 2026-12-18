@@ -1277,6 +1277,17 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         # floor(ratio*0.9) <= 6 (typically 5 at ratio 6.0-6.6); a 7th
         # spec would never run. The two Y1.04 specs below are backup
         # trajectories for 150, already covered by defX1.04 above.
+        # v30 (multi-AI flag scan): manyhiY1.08 beat addtY1.08 on
+        # 350 K10 head-to-head solo 105s same machine/day (excess
+        # 83.15 vs 97.47mm, first complete 32.7 vs 48.7s; 99.07mm
+        # @~46.5s replicated 3x) under a 1.5-CPU quota, so absolute
+        # excess is far above the v25 diag (54.89mm) -- only the
+        # relative ranking is claimed. manyhi takes the 5th slot so
+        # a 5-worker probe still runs it for 350; addtY1.08 (proven
+        # v25 trajectory) stays 6th, defY1.04 drops to 7th (150 is
+        # already covered by defX1.04 above). Incumbent is secured
+        # before this race, so reordering cannot regress n.
+        ('manyhiY1.08', 'default_manyhi', None, 'y', W * 1.08),
         ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),  # 350 excess 54.9mm@105s still dropping 6.2mm/20s (v25 diag; defX1.03/1.04 no complete, defY1.04 first complete 104s excess 60)
         ('defY1.04', 'default', None, 'y', W * 1.04),        # 150 excess 3.3mm
         ('xfineY1.04', 'default_xfine', None, 'y', W * 1.04),
