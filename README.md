@@ -221,6 +221,17 @@ chỉnh — giữ addtY1.08, ngoại suy còn ~175 s mới fit nên 350 vẫn
 chặn min. Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59%
 (set_000350)**. Chi tiết: `docs/benchmark-v25.md`.
 
+**v26 (seed-racing / SAFE / 950 hai giai đoạn — reject):** ChatGPT
+xếp F>A>B>E>D>C, Gemini A>F>E>B>D>C, Claude đòi đăng nhập (bỏ qua,
+không bấm login). Xáo trộn thứ tự chi tiết cho set_000350 K10:
+seed tốt nhất @35 s hơn gốc chỉ 6,31 mm (dưới ngưỡng 8–10 mm) và
+@105 s excess 65,82 mm thua gốc 54,89 mm — dẫn trước sớm bị đảo
+ngược, reject racing seed. Giảm safe xuống 0,95 mm khi tìm cho
+excess 65,82 mm, thua mốc 1,03 mm. set_000950 K23 bin khít nghiệm
+cũ (6003,27 mm) quay lại đúng plateau 3,27 mm. Bảng chưa đổi
+**354 bộ, TB 79,26%, min 74,59% (set_000350)**. Chi tiết:
+`docs/benchmark-v26.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -259,6 +270,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v26.md benchmark/cơ chế v26 (seed-racing/SAFE/950 hai giai đoạn — reject)
 docs/benchmark-v25.md benchmark/cơ chế v25 (audit race + diagnostic 350)
 docs/benchmark-v24.md benchmark/cơ chế v24 (ejection FixedItem — reject)
 docs/benchmark-v20.md benchmark/cơ chế v20 (band-stall + slope checkpoint 1,04L, solo)
