@@ -93,13 +93,14 @@ mảnh), engine dự phòng và giao diện minh họa. Thư viện ngoài và g
 
 ## Kết quả trên tập train (đã kiểm chứng 0 lỗi bằng checker độc lập)
 
-Benchmark hiện tại (v15 solo, v16–v19 chỉ thêm cơ chế máy >= 8 nhân chưa
-bench máy 8 nhân thật) trên **20 file chuẩn** (8 file train đầu + 12 file
-phân tầng cách đều), `--time-limit 110`, chạy tuần tự từng file, verify
+Benchmark hiện tại (bản ổn định v26; lịch solo v15, v16–v21 thêm cơ chế
+máy >= 8 nhân và độ bền lịch chạy, v22–v26 là kiểm chứng/loại hướng
+không đổi logic, chưa bench máy 8 nhân thật) trên **20 file chuẩn**
+(8 file train đầu + 12 file phân tầng cách đều), `--time-limit 110`, chạy tuần tự từng file, verify
 độc lập 20/20: **tổng 354 bộ, tỉ lệ dùng vải trung bình 79,26%, thấp
 nhất 74,59% (set_000350), set_000550 80,09%**, khe nhỏ nhất thật
 ≥ 1,0300 mm, thời gian solver tối đa ~106 s. Chi tiết:
-`docs/benchmark-v15.md` … `docs/benchmark-v19.md`.
+`docs/benchmark-v15.md` … `docs/benchmark-v26.md`.
 Đây là mẫu 20 file, chưa chạy toàn bộ 1000 file; mốc min 75% chưa đạt
 (set_000350 chặn). Lịch sử: v13 đạt 352 bộ, TB 78,55%, min 74,05%
 (`docs/benchmark-v13.md`).
@@ -260,7 +261,7 @@ nên xếp ngang theo chiều dài vải hiệu quả nhất.
 
 ```
 solver/
-  solve.py     solver chính v21 hybrid (PackingSolver MIT + fallback tự viết)
+  solve.py     solver chính v26 hybrid (PackingSolver MIT + fallback tự viết)
   packingsolver_engine.py  tích hợp package chính thức packingsolver (MIT)
   checker.py   checker độc lập theo spec (cần Shapely)
   to_demo.py   chuyển output PDF-format sang định dạng nạp được của web demo
@@ -269,10 +270,13 @@ dataset/train/ 8 file train đầu (set_000000..set_000007) để chạy/kiểm 
 results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
-docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/khai-bao-ai.md  khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
 docs/benchmark-v26.md benchmark/cơ chế v26 (seed-racing/SAFE/950 hai giai đoạn — reject)
 docs/benchmark-v25.md benchmark/cơ chế v25 (audit race + diagnostic 350)
 docs/benchmark-v24.md benchmark/cơ chế v24 (ejection FixedItem — reject)
+docs/benchmark-v23.md benchmark/cơ chế v23 (950 K23 scheme/bin sweep — reject)
+docs/benchmark-v22.md benchmark/cơ chế v22 (trajectory band + replay-oracle)
+docs/benchmark-v21.md benchmark/cơ chế v21 (band-stall 8 s, solo)
 docs/benchmark-v20.md benchmark/cơ chế v20 (band-stall + slope checkpoint 1,04L, solo)
 docs/benchmark-v19.md benchmark/cơ chế v19 (async race + poll drain, máy >= 8 nhân)
 docs/benchmark-v18.md benchmark/cơ chế v18 (adaptive kill speculative, máy >= 8 nhân)

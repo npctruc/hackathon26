@@ -11,7 +11,7 @@
 
 | Công cụ | Nhà cung cấp | Phạm vi sử dụng | Mục đích |
 | --- | --- | --- | --- |
-| Muse (trợ lý lập trình AI, đội gọi là "Yu") | Meta | Triển khai mã nguồn bộ giải (solver), bộ kiểm tra độc lập (checker), bộ chuyển đổi định dạng demo và giao diện web minh họa theo thiết kế, hướng dẫn của nhóm trưởng; chạy benchmark trên dữ liệu huấn luyện; hỗ trợ soạn thảo, rà soát hồ sơ thuyết minh đề tài | Tăng tốc triển khai và kiểm chứng; nhóm trưởng tập trung vào thiết kế thuật toán, giám sát, kiểm tra và chịu trách nhiệm giải thích toàn bộ mã nguồn |
+| Muse (trợ lý lập trình AI) | Meta | Triển khai mã nguồn bộ giải (solver), bộ kiểm tra độc lập (checker), bộ chuyển đổi định dạng demo và giao diện web minh họa theo thiết kế, hướng dẫn của nhóm trưởng; chạy benchmark trên dữ liệu huấn luyện; hỗ trợ soạn thảo, rà soát hồ sơ thuyết minh đề tài | Tăng tốc triển khai và kiểm chứng; nhóm trưởng tập trung vào thiết kế thuật toán, giám sát, kiểm tra và chịu trách nhiệm giải thích toàn bộ mã nguồn |
 | ChatGPT | OpenAI | Trao đổi, phản biện hướng tối ưu thuật toán (phương án cải tiến, đánh đổi hiệu suất/thời gian chạy) | Kiểm chứng chéo ý tưởng trước khi nhóm quyết định áp dụng vào mã nguồn |
 | Gemini | Google | Phản biện hướng tối ưu thuật toán và thiết kế lịch chạy song song (band 75–78%, worker speculative, guard/checkpoint) | Kiểm chứng chéo ý tưởng trước khi nhóm quyết định áp dụng vào mã nguồn |
 | Qwen | Alibaba | Phản biện hướng tối ưu thuật toán và thiết kế lịch chạy song song (band 75–78%, worker speculative, guard/checkpoint) | Kiểm chứng chéo ý tưởng trước khi nhóm quyết định áp dụng vào mã nguồn |
