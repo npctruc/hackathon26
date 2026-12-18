@@ -1239,7 +1239,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         # floor(ratio*0.9) <= 6 (typically 5 at ratio 6.0-6.6); a 7th
         # spec would never run. The two Y1.04 specs below are backup
         # trajectories for 150, already covered by defX1.04 above.
-        ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),  # 350 excess 61.1mm@105s (xfine 72.1, def 75.3; 2026-12-17)
+        ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),  # 350 excess 54.9mm@105s still dropping 6.2mm/20s (v25 diag; defX1.03/1.04 no complete, defY1.04 first complete 104s excess 60)
         ('defY1.04', 'default', None, 'y', W * 1.04),        # 150 excess 3.3mm
         ('xfineY1.04', 'default_xfine', None, 'y', W * 1.04),
     ][:eff_workers]

@@ -208,6 +208,19 @@ reject cơ chế FixedItem, không merge logic. Bảng chưa đổi **354 bộ,
 TB 79,26%, min 74,59% (set_000350)**. Chi tiết:
 `docs/benchmark-v24.md`.
 
+**v25 (audit race + diagnostic 350):** ChatGPT + Gemini cùng xếp
+audit lịch race 8 nhân > diagnostic set_000350 K10 > đổi SAFE/seed >
+compaction. Mock test race primitives 12/12 PASS (drain fit sau
+progress, kill/reconcile bounded, overhead poll 0,004 ms/call),
+adaptive kill replay đúng trên trajectory v22, guard speculative
+qua đúng 100/450/950 — nhưng chưa đo 8 nhân thật nên chưa claim
++2 bộ. Diagnostic 350 K10: addtY1.08 excess **54,89 mm @105 s** và
+còn giảm 6,24 mm/20 s cuối (bác số cũ "plateau 61,13 mm"), addtY
+1,05/1,12 thua (65,57/67,93 mm), defX1.03/1,04 không nghiệm hoàn
+chỉnh — giữ addtY1.08, ngoại suy còn ~175 s mới fit nên 350 vẫn
+chặn min. Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59%
+(set_000350)**. Chi tiết: `docs/benchmark-v25.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -246,6 +259,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v25.md benchmark/cơ chế v25 (audit race + diagnostic 350)
 docs/benchmark-v24.md benchmark/cơ chế v24 (ejection FixedItem — reject)
 docs/benchmark-v20.md benchmark/cơ chế v20 (band-stall + slope checkpoint 1,04L, solo)
 docs/benchmark-v19.md benchmark/cơ chế v19 (async race + poll drain, máy >= 8 nhân)
