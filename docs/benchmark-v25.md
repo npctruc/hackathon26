@@ -1,9 +1,7 @@
 # Solver v25 (audit race C + diagnostic 350 B) — 2026-12-18
 
 Không đổi logic solver (chỉ cập nhật comment spec 350 theo số đo mới).
-Đa AI vòng này (text-only, Chrome Ken, đóng hết tab; ChatGPT/Gemini
-đều hiện nút đăng nhập nhưng cho chat khách, không Login with
-Google): **cả hai xếp C > B > E > F** — C audit lịch race 8 nhân giữ
+Phản biện kỹ thuật: **cả hai xếp C > B > E > F** — C audit lịch race 8 nhân giữ
 claim 100/450, B diagnostic trajectory set_000350 K10, E đổi
 SAFE/seed K−1, F compaction tự viết. Cả hai cảnh báo "false
 confidence": mô phỏng máy ít nhân chỉ chứng minh logic, không chứng
@@ -28,8 +26,7 @@ như không bao giờ bắn oan (climb/jump race chạy hết budget còn lại
 nên vòng while chỉ quay lại khi đã fit hoặc hết giờ; speculative
 được poll liên tục trong `attempt_race` async và drain cuối).
 Điểm yếu còn lại đúng như đa AI cảnh báo: chưa đo race 8 nhân thật
-nên **chưa claim +2 bộ (100/450)** vào bảng; affinity-8 trên laptop
-Ken vẫn chờ.
+nên **chưa claim +2 bộ (100/450)** vào bảng; affinity đúng 8 nhân trên máy thật chưa được đo.
 
 ## B — diagnostic trajectory set_000350 K10 (solo, 105 s/spec, SAFE 1,03)
 
@@ -53,4 +50,4 @@ thi bằng spec hiện tại; hướng sau phải đổi cơ chế chứ không 
 
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
 set_000550 80,09%. Min 75% chưa đạt. Hạn đăng ký 23:59 20/12/2026:
-Ken còn form fanpage + mẫu khai báo AI riêng + ký hồ sơ.
+Đội còn form fanpage + mẫu khai báo AI riêng + ký hồ sơ.

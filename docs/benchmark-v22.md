@@ -1,9 +1,7 @@
 # Solver v22 (R2 trajectory band + replay-oracle) — 450 K29 fit, 2026-12-18
 
 Không đổi logic solver; vòng này đo trajectory đầy đủ theo hướng R2 mà
-ChatGPT + Gemini cùng xếp hạng 1 (Claude/DeepSeek/Copilot đòi đăng nhập,
-Grok Cloudflare, Perplexity/Qwen đòi đăng ký/giới hạn guest — không
-Login with Google, đóng hết tab), rồi replay mọi chính sách stall trên
+ChatGPT + Gemini cùng xếp hạng 1, rồi replay mọi chính sách stall trên
 trajectory đã ghi (hướng E của ChatGPT). Cập nhật comment cũ trong
 `solver/solve.py` vốn ghi 450/950 "dead" — số đo mới bác điều đó.
 
@@ -45,6 +43,5 @@ chỉnh (bị kill đúng).
 ## Bảng số
 
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
-set_000550 80,09%. Min 75% chưa đạt. A/B affinity-8 trên laptop Ken
-vẫn chờ device khả dụng. Hạn đăng ký 23:59 20/12/2026: Ken còn form
+set_000550 80,09%. Min 75% chưa đạt. Chưa đo A/B affinity đúng 8 nhân trên máy thật. Hạn đăng ký 23:59 20/12/2026: Đội còn form
 fanpage + mẫu khai báo AI riêng + ký hồ sơ.

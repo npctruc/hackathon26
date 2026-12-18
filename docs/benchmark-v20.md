@@ -43,10 +43,8 @@ và giữ 150-like lâu hơn; không claim bảng số mới từ cổng này.
 Probe phụ: set_000150 bin1,02 không nghiệm hoàn chỉnh trong 70 s
 (1,04L là đường fit duy nhất của 150, không hard-cap stage được).
 
-## Phản tư đa AI (2026-12-18, text-only)
-ChatGPT + Gemini trả lời; Claude/DeepSeek/Copilot đòi đăng nhập,
-Qwen hết lượt khách, Perplexity đòi đăng ký, Grok chặn Cloudflare —
-không bấm Login with Google. ChatGPT: F > R > P2 > S2 > D. Gemini:
+## Phản biện kỹ thuật
+ChatGPT: F > R > P2 > S2 > D. Gemini:
 F > R > D > P2 > S2. Cả hai: làm F (full pack) trước, R chỉ probe/
 điều chỉnh hẹp, probe quỹ đạo 150/550 trước khi merge — đã làm.
 Ngưỡng checkpoint sớm hai AI đề xuất bị bác bằng số probe ở trên
@@ -60,12 +58,11 @@ khai-bao-ai.md, CHECKLIST.md, MANIFEST.sha256 verify OK khi giải
 nén thư mục sạch. Đã upload asset lên GitHub Release v19:
 hackathon26-fullpack-v19-f024170.zip (SHA-256
 fc88b477ac66c9a904391330e99662c7fcac3ebb51fe67806e02f10e8d8e8033).
-Ken còn: form fanpage + mẫu khai báo AI riêng + ký hồ sơ + kiểm
+Đội còn: form fanpage + mẫu khai báo AI riêng + ký hồ sơ + kiểm
 tra A5, hạn 23:59 20/12/2026.
 
 ## Bảng số
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
 set_000550 80,09%. v20 là robustness lịch solo (biên runtime
 550, chống giết 150-like trên máy chậm), không claim tăng bộ;
-mốc min 75% chưa đạt. A/B affinity-8 laptop Ken vẫn chờ
-(device list trống).
+mốc min 75% chưa đạt. Chưa đo A/B affinity đúng 8 nhân trên máy thật.

@@ -28,11 +28,9 @@ K17 chỉ 91,4 s trong khi trajectory defX1.03 solo cần 95,9 s (fit
 excess −2,74 mm, verify min_gap 1,0311). Spawn sau K70 (đo scratch:
 t = 3,2 s) cho worker nền budget 100,8 s > 95,9 s trajectory.
 
-## Phản tư đa AI (2026-12-18, text-only, Chrome Ken)
+## Phản biện kỹ thuật
 
-Hỏi ChatGPT + Gemini + Qwen (khách); Claude/DeepSeek/Copilot đòi
-đăng nhập, Grok chặn Cloudflare, Perplexity hiện hộp đăng nhập sau
-khi gửi — không bấm Login with Google. Xếp hạng biến thể: ChatGPT
+ChatGPT, Gemini và Qwen cùng phản biện. Xếp hạng biến thể: ChatGPT
 A2 > A1 > A3, Gemini A2 > A1 > A3, Qwen A3 > A2 > A1 (A1 = spawn t=0
 cắt portfolio K70; A2 = spawn sau K70; A3 = thêm worker không giảm
 portfolio). Đồng thuận 3/3: A1 rủi ro nhất (cắt diversity race K70),

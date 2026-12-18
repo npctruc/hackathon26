@@ -26,13 +26,11 @@ tham số seed nên thử scheme): set_000550 K10 bin1,02 — default/xfine
 Tiêu chí AI đặt (excess ≤10 mm) không đạt ở scheme nào → S2 bị bác,
 không merge.
 
-## Phản tư đa AI (2026-12-18 14:34–14:53, text-only, Chrome Ken)
+## Phản biện kỹ thuật
 
-ChatGPT + Gemini trả lời; Claude/DeepSeek/Copilot đòi đăng nhập, Grok
-Cloudflare, Perplexity/Qwen đòi đăng ký/đăng nhập sau prompt — không
-Login with Google, đóng hết tab. Xếp hạng: ChatGPT S2 > R2 > P2 > D > A;
+ChatGPT và Gemini cùng phản biện. Xếp hạng: ChatGPT S2 > R2 > P2 > D > A;
 Gemini S2 > P2 > R2 > D > A. Đồng thuận: S2 trước, D (set_000350,
-plateau 61,13 mm) thấp, A cuối (laptop 8 nhân chưa khả dụng),
+plateau 61,13 mm) thấp, A cuối (chưa đo máy 8 nhân thật),
 band-stall 6 s nên nới 8–10 s. Probe thực tế bác S2/P2 như trên;
 v21 thực hiện phần nới band-stall (8 s, đầu bảo thủ của khoảng AI đề
 xuất).
@@ -40,7 +38,6 @@ xuất).
 ## Bảng số
 
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
-set_000550 80,09%. Min 75% chưa đạt. A/B affinity-8 trên laptop Ken
-vẫn chờ device khả dụng. Hạn đăng ký 23:59 20/12/2026: Ken còn form
+set_000550 80,09%. Min 75% chưa đạt. Chưa đo A/B affinity đúng 8 nhân trên máy thật. Hạn đăng ký 23:59 20/12/2026: Đội còn form
 fanpage + mẫu khai báo AI riêng + ký hồ sơ (full pack v19 đã có trên
 Release v19).

@@ -33,11 +33,9 @@ Thay đổi v19 so v18 (chỉ đường many-core; solo < 8 nhân giữ nguyên 
   (2 lượt), checker độc lập errors=0. Đây là test orchestration, không
   phải đo hiệu năng 8 nhân.
 
-## Phản tư đa AI (2026-12-18, text-only, Chrome Ken)
+## Phản biện kỹ thuật
 
-ChatGPT + Gemini trả lời; Claude/DeepSeek/Copilot đòi đăng nhập, Qwen
-hết lượt khách, Perplexity đòi đăng ký, Grok chặn Cloudflare — không
-bấm Login with Google. Cả hai xếp hạng giống nhau:
+ChatGPT và Gemini cùng phản biện. Cả hai xếp hạng giống nhau:
 F (hồ sơ/release) > R (robustness cascade 550) > P2 (probe spec khác
 950/450) > S2 (speculative thứ hai) > D (phá set_000350). Cả hai yêu
 cầu hardening v19 trước merge (overrun budget+2+teardown, worker crash
@@ -47,5 +45,5 @@ không reconcile, queue feeder khi terminate) — đã thực hiện ở mục 3
 
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
 set_000550 80,09%. v19 chỉ bật trên máy >= 8 nhân thật, chưa benchmark
-8 nhân (A/B affinity-8 trên laptop còn chờ, device list trống);
+8 nhân; chưa đo A/B affinity đúng 8 nhân trên máy thật;
 mốc min 75% chưa đạt.

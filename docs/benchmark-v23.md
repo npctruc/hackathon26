@@ -1,11 +1,9 @@
 # Solver v23 (950 K23 scheme/bin sweep — plateau cấu trúc) — 2026-12-18
 
-Không đổi logic solver. Đa AI vòng này (text-only, Chrome Ken, đóng hết
-tab): ChatGPT + Gemini cùng xếp hạng **B > D > A > C** (B = phá
+Không đổi logic solver. Phản biện kỹ thuật: ChatGPT + Gemini cùng xếp hạng **B > D > A > C** (B = phá
 set_000950 K23 còn thiếu 3,27 mm; D = lịch race 8 nhân giữ claim
 100/450; A = seed-freeze FixedItem; C = phá min set_000350).
-Claude/DeepSeek đòi đăng nhập, Perplexity đòi đăng ký sau câu đầu,
-Qwen hết guest limit — không Login with Google. Ngưỡng merge B cả hai
+Ngưỡng merge B cả hai
 AI thống nhất: fit <=110 s hoặc excess@105 <=0,5–1,0 mm; reject nếu
 không cấu hình nào <2,0 mm @105 s.
 
@@ -35,8 +33,7 @@ item ổn định/consensus 30–50%, giữ worker không freeze đối chứng.
 ## Bảng số
 
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
-set_000550 80,09%. Min 75% chưa đạt. A/B affinity-8 trên laptop Ken
-vẫn chờ device khả dụng (device list trống vòng này). Vòng sau: A
+set_000550 80,09%. Min 75% chưa đạt. Chưa đo A/B affinity đúng 8 nhân trên máy thật. Vòng sau: A
 seed-freeze consensus có đối chứng, hoặc C K−1 diagnostic cho 350
-(ChatGPT + Gemini cùng đề xuất). Hạn đăng ký 23:59 20/12/2026: Ken còn
+(ChatGPT + Gemini cùng đề xuất). Hạn đăng ký 23:59 20/12/2026: Đội còn
 form fanpage + mẫu khai báo AI riêng + ký hồ sơ.

@@ -37,14 +37,13 @@ cho K17 — trajectory defX1.03 cần 95,9 s trên nhân VM này nên fit
   worker/solo nếu song song không thật.
 - Kill worker: terminate → join deadline chung → kill (ps_race sẵn có).
 
-## Phản tư đa AI (2026-12-18, text-only)
+## Phản biện kỹ thuật
 
-ChatGPT + Gemini + Qwen (khách) cùng xếp hạng 1: sửa thứ tự/thời gian
+ChatGPT, Gemini và Qwen cùng xếp hạng 1: sửa thứ tự/thời gian
 spec rồi merge có cổng, không merge nguyên trạng; bỏ band quay lại phá
 set_000350 xếp cuối (excess 61,13 mm plateau mọi hướng). Thứ tự spec
 v16 đã sửa theo đồng thuận (hai trajectory đã chứng minh trước, bin
-đúng thứ ba, 1,02/1,04 gần trùng xuống cuối). Claude đòi đăng nhập
-(claude.ai/login), không khả dụng. Gợi ý vòng sau: khởi động defX1.03
+đúng thứ ba, 1,02/1,04 gần trùng xuống cuối). Gợi ý vòng sau: khởi động defX1.03
 sớm song song với đương nhiệm, hoặc warm-start/checkpoint.
 
 ## Bảng số

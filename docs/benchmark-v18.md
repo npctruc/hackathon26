@@ -30,10 +30,9 @@ Lưu ý trung thực: lượt lặp lại set_000100 K17 lần này excess 9,28 
 @100 s, không fit như probe trước (−2,74 mm @95,9 s) — trajectory sát
 biên, tốc độ nhân/tranh CPU quyết định; vẫn không claim +1 bộ.
 
-## Phản tư đa AI (2026-12-18, text-only, Chrome Ken)
+## Phản biện kỹ thuật
 
-ChatGPT + Gemini + Qwen trả lời; Claude/DeepSeek/Perplexity/Copilot đòi
-đăng nhập, Grok chặn Cloudflare — không bấm Login with Google.
+ChatGPT, Gemini và Qwen cùng phản biện.
 Xếp hạng: ChatGPT P > F > G > S > W > R > D; Gemini F > P > G > S > W >
 R > D; Qwen P > G > F > S > R > W > D (P probe band, F hồ sơ/release,
 G guard, S spec thứ hai, W warm-start, R robustness, D phá set_000350).
@@ -57,5 +56,5 @@ budget 98,9 s, K14 fit 36,0 s (76,15%), adaptive kill t = 70,2 s
 
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
 set_000550 80,09%. v18 chỉ bật trên máy >= 8 nhân thật, chưa benchmark
-8 nhân (A/B affinity-8 trên laptop còn chờ, device list trống vòng
-này); mốc min 75% chưa đạt.
+8 nhân; chưa đo A/B affinity đúng 8 nhân trên máy thật;
+mốc min 75% chưa đạt.

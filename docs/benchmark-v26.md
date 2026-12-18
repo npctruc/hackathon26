@@ -1,12 +1,10 @@
 # Solver v26 (seed-racing / SAFE / 950 hai giai đoạn — reject) — 2026-12-18
 
-Không đổi logic solver. Đa AI vòng này (text-only, Chrome Ken, đóng
-hết tab): ChatGPT xếp **F > A > B > E > D > C**, Gemini xếp
+Không đổi logic solver. Phản biện kỹ thuật: ChatGPT xếp **F > A > B > E > D > C**, Gemini xếp
 **A > F > E > B > D > C** (A = đổi seed/xáo trộn thứ tự chi tiết,
 F = racing nhiều seed theo đường cong cải thiện, B = giảm safe khi
 tìm, E = 950 hai giai đoạn bin khít nghiệm cũ, D = compaction tự
-viết, C = thử K±1). Claude đòi đăng nhập (claude.ai/login, không
-chat khách) — không bấm đăng nhập, ghi bằng chứng và bỏ qua.
+viết, C = thử K±1).
 Ngưỡng bác bỏ: A/F seed tốt nhất @35 s phải hơn gốc ≥8–10 mm và
 @105 s dưới 45 mm; B safe 0,95 phải cải thiện ≥10 mm so với
 54,89 mm; E excess 950 phải xuống <1,5–2,0 mm.
@@ -51,6 +49,5 @@ phải kiểm tra load trước khi đo và kèm control tái lập.
 
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
 set_000550 80,09%. Min 75% chưa đạt. Còn lại chưa thử: D
-compaction tự viết, C K±1 diagnostic, đo race 8 nhân thật trên
-laptop Ken (claim 100/450). Hạn đăng ký 23:59 20/12/2026: Ken còn
+compaction tự viết, C K±1 diagnostic, đo race 8 nhân thật (claim 100/450). Hạn đăng ký 23:59 20/12/2026: Đội còn
 form fanpage + mẫu khai báo AI riêng + ký hồ sơ.

@@ -223,8 +223,7 @@ chặn min. Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59%
 (set_000350)**. Chi tiết: `docs/benchmark-v25.md`.
 
 **v26 (seed-racing / SAFE / 950 hai giai đoạn — reject):** ChatGPT
-xếp F>A>B>E>D>C, Gemini A>F>E>B>D>C, Claude đòi đăng nhập (bỏ qua,
-không bấm login). Xáo trộn thứ tự chi tiết cho set_000350 K10:
+xếp F>A>B>E>D>C, Gemini A>F>E>B>D>C. Xáo trộn thứ tự chi tiết cho set_000350 K10:
 seed tốt nhất @35 s hơn gốc chỉ 6,31 mm (dưới ngưỡng 8–10 mm) và
 @105 s excess 65,82 mm thua gốc 54,89 mm — dẫn trước sớm bị đảo
 ngược, reject racing seed. Giảm safe xuống 0,95 mm khi tìm cho

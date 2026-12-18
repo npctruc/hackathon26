@@ -1,13 +1,10 @@
 # Solver v24 (ejection/seed-freeze FixedItem — reject) — 2026-12-18
 
-Không đổi logic solver. Đa AI vòng này (text-only, Chrome Ken, đóng
-hết tab): ChatGPT xếp **D (right-tail ejection) > A (seed-freeze) >
+Không đổi logic solver. Phản biện kỹ thuật: ChatGPT xếp **D (right-tail ejection) > A (seed-freeze) >
 C (race schedule) > B (K±1 diagnostic 350)**; Gemini xếp ngược
 **C > B > D > A**. Cả hai cùng cảnh báo freeze 30–50% toàn cục khóa
 nghiệm xấu; Gemini xếp A cuối vì FixedItem có thể phá copies_min/
-rotation, ChatGPT chỉ cho freeze consensus x<0,7L, 20–35%. Claude/
-DeepSeek/Copilot đòi đăng nhập, Grok kẹt Cloudflare, Perplexity/
-Qwen hết guest — không Login with Google. Ngưỡng merge D của
+rotation, ChatGPT chỉ cho freeze consensus x<0,7L, 20–35%. Ngưỡng merge D của
 ChatGPT: fit K23 ≤105 s ở ≥2/3 lần chạy, hoặc excess ≤1,0 mm @90 s
 lặp lại được, không mất claim đã fit trên ≥5 file; reject nếu sau
 các ejection set excess vẫn ≥2,5 mm @105 s.
@@ -45,9 +42,8 @@ search — production hiện chỉ gửi progress xmax nên không dính.
 ## Bảng số
 
 Chưa đổi: **354 bộ, TB 79,26%, min 74,59% (set_000350)**,
-set_000550 80,09%. Min 75% chưa đạt. A/B affinity-8 trên laptop
-Ken vẫn chờ device khả dụng (device list trống vòng này). Vòng
+set_000550 80,09%. Min 75% chưa đạt. Chưa đo A/B affinity đúng 8 nhân trên máy thật. Vòng
 sau theo Gemini: C lịch race 8 nhân giữ claim 100/450 + B
 diagnostic 350, hoặc hướng phá plateau không qua FixedItem.
-Hạn đăng ký 23:59 20/12/2026: Ken còn form fanpage + mẫu khai báo
+Hạn đăng ký 23:59 20/12/2026: Đội còn form fanpage + mẫu khai báo
 AI riêng + ký hồ sơ.
