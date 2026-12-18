@@ -130,6 +130,14 @@ Probe solo set_000100 K17 defX1.03 fit excess −2,74 mm ở 95,9 s
 bảng: vẫn **354 bộ, TB 79,26%, min 74,59% (set_000350)** tới khi đo
 trên máy 8 nhân thật. Chi tiết: `docs/benchmark-v16.md`.
 
+**v17 (speculative defX1.03 sớm, máy >= 8 nhân):** sau khi K70
+secured (spawn budget 20 s), một worker nền defX1.03 nhắm K75+1 chạy
+xuyên climb tới band race, portfolio khác giảm 1 worker, guard
+util(K75+1) <= 83% + checkpoint kill 35 s; set_000100 worker nền có
+budget 100,8 s thay cửa sổ race 91,4 s cho trajectory fit 95,9 s.
+Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59% (set_000350)** tới khi
+đo máy 8 nhân thật. Chi tiết: `docs/benchmark-v17.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |

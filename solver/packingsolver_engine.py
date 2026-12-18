@@ -504,3 +504,74 @@ def ps_attempt_checked(data, k_sets, time_budget, safe=1.03,
     if result is None:
         result = (None, best_xmax, time.time() - t0)
     return result
+
+
+# --- v17: async race handles (speculative early-start) ---
+def start_race_workers(data, k_sets, time_budget, safe, specs):
+    """Spawn race workers without blocking; returns handle or None."""
+    import multiprocessing as mp
+    specs = [(sc, sc, None, 'x', None) if isinstance(sc, str) else sc
+             for sc in specs]
+    if not specs or time_budget <= 0:
+        return None
+    try:
+        ctx = mp.get_context('spawn')
+        queue = ctx.Queue()
+        procs = [ctx.Process(target=_race_worker,
+                             args=(data, k_sets, time_budget, safe, sc, queue),
+                             daemon=True)
+                 for sc in specs]
+        for pr in procs:
+            pr.start()
+    except Exception:
+        return None
+    return {'procs': procs, 'queue': queue, 'k': k_sets,
+            'finished': 0, 't0': time.time()}
+
+
+def poll_race(handle, timeout=0.0):
+    """Wait up to timeout for a fit; returns (info, xmax, dt, label),
+    (None, ...) when all workers finished without fit, or None if
+    still running."""
+    if handle is None:
+        return (None, None, 0.0, None)
+    deadline = time.time() + max(0.0, timeout)
+    while True:
+        if handle['finished'] >= len(handle['procs']):
+            return (None, None, time.time() - handle['t0'], None)
+        wait = deadline - time.time()
+        if wait < 0:
+            return None
+        try:
+            label, info, xmax, dt = handle['queue'].get(
+                timeout=max(0.01, wait))
+        except Exception:
+            if all(not pr.is_alive() for pr in handle['procs']):
+                # Workers dead; one last non-blocking drain.
+                try:
+                    label, info, xmax, dt = handle['queue'].get_nowait()
+                except Exception:
+                    return (None, None, time.time() - handle['t0'], None)
+            else:
+                return None
+        handle['finished'] += 1
+        if info:
+            return (info, xmax, time.time() - handle['t0'], label)
+        if timeout == 0:
+            return None
+
+
+def kill_race(handle):
+    if handle is None:
+        return
+    teardown_deadline = time.time() + 3.0
+    for pr in handle['procs']:
+        if pr.is_alive():
+            pr.terminate()
+    for pr in handle['procs']:
+        pr.join(timeout=max(0.0, teardown_deadline - time.time()))
+    for pr in handle['procs']:
+        if pr.is_alive() and hasattr(pr, 'kill'):
+            pr.kill()
+    for pr in handle['procs']:
+        pr.join(timeout=max(0.0, teardown_deadline + 1.0 - time.time()))

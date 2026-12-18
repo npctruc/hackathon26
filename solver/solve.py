@@ -966,14 +966,18 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         from packingsolver_engine import (HAVE_PACKINGSOLVER, ps_attempt,
                                         ps_attempt_checked,
                                         ps_race, usable_cpus,
-                                        effective_workers)
+                                        effective_workers,
+                                        start_race_workers, poll_race,
+                                        kill_race)
     except Exception:
         try:
             from solver.packingsolver_engine import (HAVE_PACKINGSOLVER,
                                                ps_attempt,
                                                ps_attempt_checked, ps_race,
                                                usable_cpus,
-                                               effective_workers)
+                                               effective_workers,
+                                               start_race_workers, poll_race,
+                                               kill_race)
         except Exception:
             HAVE_PACKINGSOLVER = False
     if not HAVE_PACKINGSOLVER:
@@ -1067,6 +1071,95 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     n_workers = effective_workers()
     many_core = n_workers >= 3
     L, W = data['L'], data['W']
+    # v17 (direction A, multi-AI reviewed 2026-12-18): speculative early-start defX1.03 worker
+    # targeting K_spec = K75+1, many-core only. Guard util(K_spec)<=83%
+    # excludes large-per-set weak files (150/350/550/750/006: 84-93%).
+    # HACKATHON_SPECULATIVE: 0=off, 1=spawn at t0 (A1), 2=after K70 (A2).
+    # While it runs, other portfolios lose one worker so total worker
+    # count is unchanged (A1/A2 as proposed; A3 = no reduction, env 3).
+    _spec_mode = int(_os.environ.get('HACKATHON_SPECULATIVE', '2'))
+    _k75_pre = min(area_ub, math.ceil(0.75 * L * W / A_set - 1e-9))
+    spec_k = _k75_pre + 1
+    _spec_util = spec_k * A_set / (L * W)
+    _per_set = A_set / (L * W)
+    spec_eligible = (many_core and _spec_mode > 0 and spec_k <= area_ub
+                     and _spec_util <= 0.83
+                     and (_spec_util <= 0.81 or _per_set <= 0.06))
+    spec_handle = None
+    spec_done = False
+    eff_workers = (n_workers - 1 if spec_eligible and _spec_mode != 3
+                   else n_workers)
+
+    def spec_spawn():
+        nonlocal spec_handle, spec_done
+        if not spec_eligible or spec_handle is not None or spec_done:
+            return
+        if time.time() - t0 > 20 * scale:
+            # Spawn budget (multi-AI review): a late trajectory
+            # cannot fit before the deadline; keep the worker for
+            # climb/band races instead.
+            spec_done = True
+            if verbose:
+                print(f"  speculative K{spec_k} skipped: spawn budget "
+                      f"exceeded t={time.time() - t0:.1f}s")
+            return
+        budget = ps_deadline - time.time()
+        spec_handle = start_race_workers(
+            data, spec_k, budget, SAFE,
+            [('defX1.03spec', 'default', L * 1.03, 'x', None)])
+        if verbose:
+            print(f"  speculative defX1.03 K{spec_k} spawned "
+                  f"t={time.time() - t0:.1f}s budget={budget:.1f}s "
+                  f"handle={'ok' if spec_handle else 'FAILED'}")
+
+    def spec_kill(why):
+        nonlocal spec_handle, spec_done
+        if spec_handle is not None:
+            if verbose:
+                print(f"  speculative K{spec_k} kill ({why}) "
+                      f"t={time.time() - t0:.1f}s")
+            kill_race(spec_handle)
+            spec_handle = None
+        spec_done = True
+
+    def spec_accept(info, label):
+        nonlocal best_n, best_info
+        ok, min_gap, msg = verify_info(data, info)
+        if not ok:
+            print(f"  WARNING speculative K{spec_k} verify failed "
+                  f"({msg}); discarding", file=sys.stderr)
+            return False
+        if verbose:
+            print(f"  speculative fit {label}: n={spec_k} "
+                  f"min_gap={min_gap:.4f} t={time.time() - t0:.1f}s")
+        best_n, best_info = spec_k, info
+        return True
+
+    def spec_check(timeout=0.0):
+        # Poll speculative worker; accept a verified fit. Returns True
+        # if best_n just became spec_k.
+        nonlocal spec_handle, spec_done
+        if spec_handle is None:
+            return False
+        if best_n >= spec_k:
+            spec_kill('incumbent reached spec_k')
+            return False
+        res = poll_race(spec_handle, timeout=timeout)
+        if res is None:
+            return False
+        info, xmax, dt, label = res
+        spec_handle = None
+        spec_done = True
+        if info and spec_k > best_n:
+            return spec_accept(info, label)
+        if verbose:
+            print(f"  speculative K{spec_k} finished no fit "
+                  f"t={time.time() - t0:.1f}s")
+        return False
+
+    if _spec_mode in (1, 3):
+        spec_spawn()
+
     # Ordered by proven value so a probe-calibrated worker count below
     # 7 still keeps the specs that actually fit weak files.
     weak_specs = [
@@ -1082,7 +1175,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),  # 350 excess 61.1mm@105s (xfine 72.1, def 75.3; 2026-12-17)
         ('defY1.04', 'default', None, 'y', W * 1.04),        # 150 excess 3.3mm
         ('xfineY1.04', 'default_xfine', None, 'y', W * 1.04),
-    ][:n_workers]
+    ][:eff_workers]
     # Next-weak band (v16, incumbent 75-78%): these files never got a
     # relaxed-bin K+1 attempt before (weak cascade stopped at <75%).
     # Probe 2026-12-18: set_000100 K17 defX1.03 FIT excess -2.74mm at
@@ -1102,7 +1195,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         ('defY1.04', 'default', None, 'y', W * 1.04),
         ('defX1.04', 'default', L * 1.04, 'x', None),
         ('defX1.02', 'default', L * 1.02, 'x', None),
-    ][:n_workers]
+    ][:eff_workers]
     # Strong-file climb: v13 races plain default (<8) / 3 schemes (>=8)
     # on the exact bin; keep that exact spec first, then relaxed bins.
     climb_specs = [
@@ -1113,7 +1206,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         ('addtX1.00', 'additive_tight', None, 'x', None),
         ('defY1.04', 'default', None, 'y', W * 1.04),
         ('profitX1.00', 'profit_area', None, 'x', None),
-    ][:n_workers]
+    ][:eff_workers]
     # K70 stage: exact-bin 3 schemes first (current >=8 behaviour),
     # then relaxed-bin trajectories that can fit K70 sooner and free
     # budget for the climb.
@@ -1134,7 +1227,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         ('addtX1.02', 'additive_tight', L * 1.02, 'x', None),
         ('profitX1.02', 'profit_area', L * 1.02, 'x', None),
         ('addtY1.05', 'additive_tight', None, 'y', W * 1.05),
-    ][:n_workers]
+    ][:eff_workers]
     remaining = ps_deadline - time.time()
     if attempt_race(k70, min(35 * scale, remaining),
                     specs=k70_specs if many_core else None) or \
@@ -1148,6 +1241,8 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         # split CPU and never fit set_000450 K28, solo fits it in ~69s
         # after a 16s K70. Failure keeps the incumbent; files where
         # K75-best < 2 keep the v9 rung-by-rung climb unchanged.
+        if _spec_mode == 2:
+            spec_spawn()
         k75 = min(area_ub, math.ceil(0.75 * data['L'] * data['W'] / A_set
                                      - 1e-9))
         if k75 >= best_n + 2 and ps_deadline - time.time() >= 55 * scale:
@@ -1158,6 +1253,10 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                 attempt(k75, ps_deadline - time.time(),
                         scheme='additive_tight', bin_len=data['L'] * 1.1)
         while ps_deadline - time.time() > 8 * scale and best_n < area_ub:
+            spec_check()
+            if (spec_handle is not None and best_n < _k75_pre
+                    and time.time() - t0 > 35 * scale):
+                spec_kill('checkpoint: incumbent below K75 at 35s')
             remaining = ps_deadline - time.time()
             # Weak-file split climb (v12, extended v13): when incumbent
             # util < 75% and budget is ample, cap the normal-bin climb
@@ -1179,9 +1278,51 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                 # 75-78% band (v16) cannot regress n. Solo (<8 cores)
                 # keeps the v15 cascade/climb unchanged: a 95.9s probe
                 # trajectory does not fit after incumbent time solo.
-                specs = (weak_specs
-                         if best_n * A_set / (data['L'] * data['W']) < 0.75
-                         else band_specs)
+                util_now = best_n * A_set / (data['L'] * data['W'])
+                specs = weak_specs if util_now < 0.75 else band_specs
+                # Do NOT kill speculative in weak race: incumbent may
+                # still be an intermediate rung (set_000100 K15=71.3%
+                # climbs to K16 next); speculative target spec_k-1
+                # util is >=75% by construction, so band stage or the
+                # final deadline wait collects it.
+                if (spec_handle is not None and best_n == spec_k - 1
+                        and util_now >= 0.75):
+                    # Band stage with speculative defX1.03 already
+                    # running since t0/K70: race the other band specs
+                    # alongside it, first verified fit wins.
+                    others = [sp for sp in band_specs
+                              if sp[0] != 'defX1.03']
+                    other_handle = start_race_workers(
+                        data, best_n + 1, remaining, SAFE, others)
+                    won = False
+                    while time.time() < ps_deadline and not won:
+                        if spec_check(timeout=0.25):
+                            won = True
+                            break
+                        if other_handle is not None:
+                            res = poll_race(other_handle, timeout=0.25)
+                            if res is not None:
+                                info, xmax, dt, label = res
+                                other_handle = None
+                                if info:
+                                    ok, min_gap, msg = verify_info(
+                                        data, info)
+                                    if ok:
+                                        if verbose:
+                                            print(f"  band race fit "
+                                                  f"{label}: n={best_n + 1} "
+                                                  f"min_gap={min_gap:.4f}")
+                                        best_n, best_info = best_n + 1, info
+                                        won = True
+                                break
+                        if spec_handle is None and other_handle is None:
+                            break
+                    if other_handle is not None:
+                        kill_race(other_handle)
+                    spec_kill('band stage done')
+                    if not won:
+                        break
+                    continue
                 if not attempt_race(best_n + 1, remaining, specs=specs):
                     break
             elif (best_n * A_set / (data['L'] * data['W']) < 0.75
@@ -1233,6 +1374,9 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
             if attempt(k, min(cap, ps_deadline - time.time())):
                 break
 
+    if spec_handle is not None and best_n == spec_k - 1:
+        spec_check(timeout=max(0.0, ps_deadline - time.time()))
+    spec_kill('solve end')
     util = best_n * A_set / (data['L'] * data['W'])
     time_left = t0 + time_limit - time.time()
     if best_n and util >= 0.60:
