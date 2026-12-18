@@ -199,6 +199,15 @@ trúc, reject theo ngưỡng đa AI, không merge logic. Bảng chưa đổi
 **354 bộ, TB 79,26%, min 74,59% (set_000350)**. Chi tiết:
 `docs/benchmark-v23.md`.
 
+**v24 (ejection/seed-freeze FixedItem):** ChatGPT xếp right-tail
+ejection hạng 1, Gemini xếp lịch race 8 nhân hạng 1 và seed-freeze
+cuối; đo ejection trên set_000950 K23 từ seed excess 3,27 mm (ghim
+536/552 item, thả 16 item tail, 40 s) cho excess 99,81 mm — solver
+restart local search, không warm-start, mọi tỉ lệ thả đều thua seed:
+reject cơ chế FixedItem, không merge logic. Bảng chưa đổi **354 bộ,
+TB 79,26%, min 74,59% (set_000350)**. Chi tiết:
+`docs/benchmark-v24.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -237,7 +246,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
-docs/benchmark-v21.md benchmark/cơ chế v21 (band-stall 8s, solo)
+docs/benchmark-v24.md benchmark/cơ chế v24 (ejection FixedItem — reject)
 docs/benchmark-v20.md benchmark/cơ chế v20 (band-stall + slope checkpoint 1,04L, solo)
 docs/benchmark-v19.md benchmark/cơ chế v19 (async race + poll drain, máy >= 8 nhân)
 docs/benchmark-v18.md benchmark/cơ chế v18 (adaptive kill speculative, máy >= 8 nhân)
