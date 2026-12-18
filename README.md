@@ -252,6 +252,15 @@ verify độc lập (`HACKATHON_COMPACTION=0` để tắt; solo không đổi).
 Chưa có e2e 110 s sạch tải nên bảng chưa đổi **354 bộ, TB 79,26%,
 min 74,59% (set_000350)**. Chi tiết: `docs/benchmark-v28.md`.
 
+**v29 (tăng tốc compaction):** đa AI đồng thuận e2e 950 máy 8 nhân
+sạch đứng đầu nhưng laptop đang bench v26 nên chưa đo được; thay vào
+đó profile + tối ưu code compaction (shapely.polygons, score O(1),
+adjacency index, stamp neighbours): **~+25% moves/CPU**, first-fit
+seed 950 K23 42,2 s dưới tranh tải (v28: 56,6 s), verify min_gap
+1,0305, đường production `compact_to_info` → `verify_info` PASS.
+Gate/lịch giữ nguyên, bảng chưa đổi **354 bộ, TB 79,26%, min 74,59%
+(set_000350)**. Chi tiết: `docs/benchmark-v29.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -289,6 +298,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v29.md benchmark/cơ chế v29 (tăng tốc compaction +25% moves/CPU)
 docs/benchmark-v28.md benchmark/cơ chế v28 (compaction ramp + nối lịch snapshot)
 docs/benchmark-v27.md benchmark/cơ chế v27 (compaction phá plateau 950)
 docs/benchmark-v26.md benchmark/cơ chế v26 (seed-racing/SAFE/950 hai giai đoạn — reject)

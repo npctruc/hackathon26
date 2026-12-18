@@ -18,16 +18,37 @@ first fit 56.6s / 49k moves, ramp1000/cap-1 56.0s / 54k moves, vs
 ~198k moves for the fixed-PEN30 v27 run; larger STEP0 (2.0-2.5) was
 worse (no fit in 60s). Multi-AI (ChatGPT/Gemini/Duck.ai) all ranked
 this repair ramp #1. Table claim still needs a clean 110s e2e run.
+v29 speed (multi-AI: clean 8-core e2e ranked #1 but laptop busy
+benching v26; profile-first speedup instead): shapely.polygons ufunc,
+O(1) score via running sum + sorted xmax, per-item pair adjacency,
+stamp-array neighbour dedup, inlined bbox check. Measured A/B same
+seed under contention: ~+25% moves/CPU-second (5.7-5.9k vs 4.6k),
+first fit 42.2s wall at load ~9 vs 56.6s v28, verify min_gap 1.0305;
+invariants (sum/sorted/adjacency) rechecked after runs. Gate and
+schedule unchanged; table still 354/79.26/min74.59 pending e2e.
 
 Score = excess_mm + PEN*(gap violations + boundary violations)
         + 0.0005*mean(item xmax). Best feasible state tracked + verified
 independently (full bbox-pruned pairwise Shapely distance).
 """
-import json, math, random, sys, time
+import bisect, json, math, random, sys, time
 try:
     from shapely.geometry import Polygon
+    try:
+        from shapely import polygons as _shapely_polygons
+    except Exception:
+        _shapely_polygons = None
 except Exception:  # compaction is an optional stage
     Polygon = None
+    _shapely_polygons = None
+
+
+def _make_poly(verts):
+    # shapely.polygons (C ufunc) is ~1.4x faster than Polygon(verts)
+    # and produces identical geometry (verified area/bounds/distance).
+    if _shapely_polygons is not None:
+        return _shapely_polygons([verts])[0]
+    return Polygon(verts)
 
 import os
 SAFE = 1.03
@@ -60,10 +81,11 @@ class Compact:
                 it['ang'] = -it['ang']; it['x'], it['y'] = it['y'], it['x']
         self.n = len(self.items)
         self.verts = [self.place(i) for i in range(self.n)]
-        self.polys = [Polygon(v) for v in self.verts]
+        self.polys = [_make_poly(v) for v in self.verts]
         self.bbox = [p.bounds for p in self.polys]  # minx,miny,maxx,maxy
         self.xmax_i = [b[2] for b in self.bbox]
         self.build_grid()
+        self._stamp = [0] * self.n; self._stamp_cur = 0
         self.pair_viol = {}
         self.total_viol = 0.0
         self.item_viol = [0.0] * self.n
@@ -77,6 +99,14 @@ class Compact:
                         self.item_viol[i] += v; self.item_viol[j] += v
         self.bound_viol = [self._bound(self.bbox[i]) for i in range(self.n)]
         self.total_bound = sum(self.bound_viol)
+        # v29 speed (exact-equivalent): running xmax sum + sorted xmax
+        # for O(1) score(), per-item pair adjacency instead of scanning
+        # all pair_viol on every accept, stamp-array neighbour dedup.
+        self.sum_xmax = sum(self.xmax_i)
+        self.sorted_xmax = sorted(self.xmax_i)
+        self.item_pairs = [set() for _ in range(self.n)]
+        for k in self.pair_viol:
+            self.item_pairs[k[0]].add(k); self.item_pairs[k[1]].add(k)
 
     def place(self, i, ang=None, x=None, y=None):
         it = self.items[i]
@@ -97,13 +127,15 @@ class Compact:
                     self.grid.setdefault((gx, gy), []).append(i)
 
     def neighbours(self, i, bbox=None):
-        b = bbox or self.bbox[i]; out = set()
+        b = bbox or self.bbox[i]; out = []
+        self._stamp_cur += 1; cur = self._stamp_cur; stamp = self._stamp
         for gx in range(int((b[0] - SAFE) // self.cell),
                         int((b[2] + SAFE) // self.cell) + 1):
             for gy in range(int((b[1] - SAFE) // self.cell),
                             int((b[3] + SAFE) // self.cell) + 1):
                 for j in self.grid.get((gx, gy), ()):
-                    if j != i: out.add(j)
+                    if j != i and stamp[j] != cur:
+                        stamp[j] = cur; out.append(j)
         return out
 
     def viol(self, i, j, poly_i=None, bbox_i=None):
@@ -114,14 +146,15 @@ class Compact:
         d = (poly_i or self.polys[i]).distance(self.polys[j])
         return max(0.0, SAFE - d)
 
-    def score(self, tv=None, tb=None):
+    def score(self, tv=None, tb=None, cand_max=None, sum_delta=0.0):
         tv = self.total_viol if tv is None else tv
         tb = self.total_bound if tb is None else tb
-        return (max(max(self.xmax_i) - self.L, CAP) + getattr(self, 'pen_cur', PEN) * (tv + tb)
-                + MEAN_W * sum(self.xmax_i) / self.n)
+        mx = self.sorted_xmax[-1] if cand_max is None else cand_max
+        return (max(mx - self.L, CAP) + getattr(self, 'pen_cur', PEN) * (tv + tb)
+                + MEAN_W * (self.sum_xmax + sum_delta) / self.n)
 
     def excess(self):
-        return max(self.xmax_i) - self.L
+        return self.sorted_xmax[-1] - self.L
 
     def snapshot(self):
         out = []
@@ -168,32 +201,48 @@ class Compact:
                 nx = it['x'] + rng.gauss(-0.4 * step, step)
                 ny = it['y'] + rng.gauss(0, step)
             new_verts = self.place(i, nang, nx, ny)
-            new_poly = Polygon(new_verts)
+            new_poly = _make_poly(new_verts)
             new_bbox = new_poly.bounds
             old_v = self.item_viol[i]
             new_pairs = {}; new_v = 0.0
+            nb0, nb1, nb2, nb3 = new_bbox
             for j in self.neighbours(i, new_bbox):
-                v = self.viol(i, j, new_poly, new_bbox)
+                bj = self.bbox[j]
+                if (nb2 + SAFE <= bj[0] or bj[2] + SAFE <= nb0 or
+                        nb3 + SAFE <= bj[1] or bj[3] + SAFE <= nb1):
+                    continue
+                v = SAFE - new_poly.distance(self.polys[j])
                 if v > 0:
-                    new_pairs[(min(i, j), max(i, j))] = v; new_v += v
+                    new_pairs[(i, j) if i < j else (j, i)] = v; new_v += v
             new_bound = self._bound(new_bbox)
-            old_xmax = self.xmax_i[i]; self.xmax_i[i] = new_bbox[2]
+            old_xmax = self.xmax_i[i]
+            top = self.sorted_xmax[-1]
+            cand_max = (max(top, nb2) if old_xmax < top
+                        else max(self.sorted_xmax[-2], nb2))
             new_score = self.score(tv=self.total_viol - old_v + new_v,
-                                   tb=self.total_bound - self.bound_viol[i] + new_bound)
+                                   tb=self.total_bound - self.bound_viol[i] + new_bound,
+                                   cand_max=cand_max,
+                                   sum_delta=nb2 - old_xmax)
             moves += 1
             if new_score <= cur or rng.random() < math.exp(-(new_score - cur) / temp):
-                for k in [k for k in self.pair_viol if k[0] == i or k[1] == i]:
+                for k in list(self.item_pairs[i]):
                     a, b = k; v = self.pair_viol.pop(k)
                     self.item_viol[a] -= v; self.item_viol[b] -= v
+                    self.item_pairs[a].discard(k); self.item_pairs[b].discard(k)
                 for k, v in new_pairs.items():
                     self.pair_viol[k] = v
                     self.item_viol[k[0]] += v; self.item_viol[k[1]] += v
+                    self.item_pairs[k[0]].add(k); self.item_pairs[k[1]].add(k)
                 self.total_viol += new_v - old_v
                 self.total_bound += new_bound - self.bound_viol[i]
                 self.bound_viol[i] = new_bound
                 it['ang'], it['x'], it['y'] = nang, nx, ny
                 self.verts[i] = new_verts; self.polys[i] = new_poly
                 self.bbox[i] = new_bbox; cur = new_score; accepted += 1
+                self.xmax_i[i] = nb2
+                self.sum_xmax += nb2 - old_xmax
+                del self.sorted_xmax[bisect.bisect_left(self.sorted_xmax, old_xmax)]
+                bisect.insort(self.sorted_xmax, nb2)
                 if accepted % 300 == 0:
                     self.build_grid()
                 if (self.total_viol <= 1e-9 and self.total_bound <= 1e-9 and
@@ -204,8 +253,6 @@ class Compact:
                         print(label, 'FIRST_FIT t', first_fit, 'excess',
                               round(best[0], 3), flush=True)
                         break  # first feasible fit is the goal
-            else:
-                self.xmax_i[i] = old_xmax
             if time.time() - t0 - last >= 15:
                 last = time.time() - t0
                 print(label, 't', round(last), 'excess', round(self.excess(), 2),
@@ -221,7 +268,7 @@ class Compact:
         return best
 
     def verify_snapshot(self, snap):
-        polys = [Polygon(it['verts']) for it in snap]
+        polys = [_make_poly(it['verts']) for it in snap]
         bboxes = [p.bounds for p in polys]
         xmax = max(b[3] if self.axis == 'y' else b[2] for b in bboxes)
         min_gap = 1e18; bad = 0
