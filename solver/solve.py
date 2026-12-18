@@ -1195,10 +1195,12 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
             return False
         res = poll_race(spec_handle, timeout=timeout)
         # v18 adaptive kill (probe 2026-12-18, multi-AI reviewed):
-        # defX1.03 K+1 trajectories for band files 007/003/450/850/950
-        # were all dead at 100s (excess 118/None/45/None/27mm; at 60s
-        # excess >=137mm or no complete solution), while the one proven
-        # trajectory (100K17) had excess ~82mm at 60s. Kill a spec
+        # defX1.03 K+1 trajectories for band files 007/003/850 were
+        # dead at 100s; R2 re-measure 2026-12-18 (v22) showed 450K29
+        # actually fits (-2.74mm @90s, verify PASS) and 950K23 reaches
+        # excess 3.27mm @105s -- both excess <=94mm at 65s, so this
+        # kill (65s, >110mm/no complete) spares them and still cuts
+        # truly dead 500K11 (no complete in 105s). Kill a spec
         # worker still >110mm excess (or no complete) 65s after spawn
         # so its core returns to a fresh band spec instead of burning
         # the whole budget on a dead trajectory.
@@ -1253,7 +1255,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     # insurance, then wide-X and the only Y-axis spec; near-duplicate
     # 1.02/1.04 last so a 5-worker probe cut keeps real diversity.
     band_specs_full = [
-        ('defX1.03', 'default', L * 1.03, 'x', None),        # fits 100K17 probe
+        ('defX1.03', 'default', L * 1.03, 'x', None),        # fits 100K17 + 450K29 probes (v22)
         ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),
         ('defX1.00', 'default', None, 'x', None),
         ('defX1.10', 'default', L * 1.10, 'x', None),

@@ -179,6 +179,18 @@ nên abort chỉ dời ~42,3 s → ~44,3 s. Probe cùng vòng bác P2
 **354 bộ, TB 79,26%, min 74,59% (set_000350)**. Chi tiết:
 `docs/benchmark-v21.md`.
 
+**v22 (R2 trajectory band + replay-oracle):** ChatGPT + Gemini cùng
+xếp R2 hạng 1; đo trajectory defX1.03 đầy đủ: set_000100 K17 fit
+-2,74 mm @88,1 s, **set_000450 K29 fit -2,74 mm @90,2 s** (tái lập
+89,5 s, verify độc lập PASS min_gap 1,0305 — trước đây ghi "dead"),
+set_000950 K23 excess 3,27 mm @105 s chưa fit, set_000500 K11 không
+nghiệm hoàn chỉnh. Replay band-stall 8 s trên 6 trajectory: 0 false
+kill, cap stage <=45 s là thứ giữ an toàn (950 plateau 14,1 s trong
+band ở 74,6 s rồi vẫn giảm). Adaptive kill v18 được xác nhận đúng
+trên số mới. Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59%
+(set_000350)** tới khi đo race 8 nhân thật. Chi tiết:
+`docs/benchmark-v22.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
