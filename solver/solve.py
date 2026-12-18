@@ -1454,10 +1454,15 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                 # 2026-12-18 v15; trajectory enters <=50mm excess
                 # only ~64s); 550 reaches excess 37.34mm at 36.3s
                 # then flatlines, so band-stall (20<excess<=50mm,
-                # 6s no improvement, stage <=45s) routes it to 1.02
-                # at ~42s instead of the 45s plain checkpoint,
+                # 8s no improvement, stage <=45s) routes it to 1.02
+                # at ~44s instead of the 45s plain checkpoint,
                 # widening the 100.5s/110s margin. 150 is exempt
                 # via the 45s cap (excess 134.8mm at 35s).
+                # v21: stall window 6s -> 8s (multi-AI review
+                # 2026-12-18: ChatGPT 8s, Gemini 9-10s; 550 is
+                # truly flat so +2s costs little, while a late-fit
+                # trajectory in a temporary plateau is less likely
+                # to be cut before its next jump).
                 # Reserve ~32s for the 1.02 fallback: at the reserve
                 # point a near-miss excess (15,60]mm aborts to 1.02,
                 # a far-but-dropping trajectory (>60mm, 150-like)
@@ -1490,7 +1495,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                                 50 * scale, 35)],
                            stall_abort=(data['L'] + 50, 15 * scale),
                            stall_band=(data['L'] + 20, data['L'] + 50,
-                                       6 * scale, 45 * scale)):
+                                       8 * scale, 45 * scale)):
                     continue
                 if ps_deadline - time.time() <= 15 * scale:
                     break
