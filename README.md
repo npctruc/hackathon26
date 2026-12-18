@@ -191,6 +191,14 @@ trên số mới. Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59%
 (set_000350)** tới khi đo race 8 nhân thật. Chi tiết:
 `docs/benchmark-v22.md`.
 
+**v23 (950 K23 scheme/bin sweep):** ChatGPT + Gemini cùng xếp phá
+set_000950 K23 (thiếu 3,27 mm) hạng 1; đo 6 biến thể (xfine, manyhi,
+additive, additive_tight, bin 1,02/1,04) — ba scheme multiplicative
+hội tụ đúng excess 3,27 mm, additive/bin lệch đều tệ hơn: plateau cấu
+trúc, reject theo ngưỡng đa AI, không merge logic. Bảng chưa đổi
+**354 bộ, TB 79,26%, min 74,59% (set_000350)**. Chi tiết:
+`docs/benchmark-v23.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
