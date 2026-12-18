@@ -1087,11 +1087,13 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                      and (_spec_util <= 0.81 or _per_set <= 0.06))
     spec_handle = None
     spec_done = False
+    spec_spawn_t = None
+    spec_adaptive_killed = False
     eff_workers = (n_workers - 1 if spec_eligible and _spec_mode != 3
                    else n_workers)
 
     def spec_spawn():
-        nonlocal spec_handle, spec_done
+        nonlocal spec_handle, spec_done, spec_spawn_t
         if not spec_eligible or spec_handle is not None or spec_done:
             return
         if time.time() - t0 > 20 * scale:
@@ -1104,9 +1106,11 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                       f"exceeded t={time.time() - t0:.1f}s")
             return
         budget = ps_deadline - time.time()
+        spec_spawn_t = time.time()
         spec_handle = start_race_workers(
             data, spec_k, budget, SAFE,
-            [('defX1.03spec', 'default', L * 1.03, 'x', None)])
+            [('defX1.03spec', 'default', L * 1.03, 'x', None)],
+            progress=True)
         if verbose:
             print(f"  speculative defX1.03 K{spec_k} spawned "
                   f"t={time.time() - t0:.1f}s budget={budget:.1f}s "
@@ -1138,13 +1142,29 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     def spec_check(timeout=0.0):
         # Poll speculative worker; accept a verified fit. Returns True
         # if best_n just became spec_k.
-        nonlocal spec_handle, spec_done
+        nonlocal spec_handle, spec_done, spec_adaptive_killed
         if spec_handle is None:
             return False
         if best_n >= spec_k:
             spec_kill('incumbent reached spec_k')
             return False
         res = poll_race(spec_handle, timeout=timeout)
+        # v18 adaptive kill (probe 2026-12-18, multi-AI reviewed):
+        # defX1.03 K+1 trajectories for band files 007/003/450/850/950
+        # were all dead at 100s (excess 118/None/45/None/27mm; at 60s
+        # excess >=137mm or no complete solution), while the one proven
+        # trajectory (100K17) had excess ~82mm at 60s. Kill a spec
+        # worker still >110mm excess (or no complete) 65s after spawn
+        # so its core returns to a fresh band spec instead of burning
+        # the whole budget on a dead trajectory.
+        if (res is None and spec_handle is not None
+                and spec_spawn_t is not None
+                and time.time() - spec_spawn_t >= 65 * scale
+                and (spec_handle.get('best_xmax') is None
+                     or spec_handle['best_xmax'] > L + 110)):
+            spec_adaptive_killed = True
+            spec_kill('adaptive: excess>110mm/no complete at 65s')
+            return False
         if res is None:
             return False
         info, xmax, dt, label = res
@@ -1187,7 +1207,7 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
     # two proven trajectories first, exact-bin climb spec third as
     # insurance, then wide-X and the only Y-axis spec; near-duplicate
     # 1.02/1.04 last so a 5-worker probe cut keeps real diversity.
-    band_specs = [
+    band_specs_full = [
         ('defX1.03', 'default', L * 1.03, 'x', None),        # fits 100K17 probe
         ('addtY1.08', 'additive_tight', None, 'y', W * 1.08),
         ('defX1.00', 'default', None, 'x', None),
@@ -1195,7 +1215,8 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
         ('defY1.04', 'default', None, 'y', W * 1.04),
         ('defX1.04', 'default', L * 1.04, 'x', None),
         ('defX1.02', 'default', L * 1.02, 'x', None),
-    ][:eff_workers]
+    ]
+    band_specs = band_specs_full[:eff_workers]
     # Strong-file climb: v13 races plain default (<8) / 3 schemes (>=8)
     # on the exact bin; keep that exact spec first, then relaxed bins.
     climb_specs = [
@@ -1295,10 +1316,26 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                     other_handle = start_race_workers(
                         data, best_n + 1, remaining, SAFE, others)
                     won = False
+                    repl_handle = None
                     while time.time() < ps_deadline and not won:
                         if spec_check(timeout=0.25):
                             won = True
                             break
+                        if spec_adaptive_killed and repl_handle is None:
+                            # v18: dead speculative trajectory freed a
+                            # core; spend it on the next band spec that
+                            # was cut by the worker count, if any.
+                            extra = [sp for sp in band_specs_full
+                                     if sp not in band_specs]
+                            if extra:
+                                repl_handle = start_race_workers(
+                                    data, best_n + 1,
+                                    ps_deadline - time.time(), SAFE,
+                                    extra[:1])
+                                if verbose:
+                                    print(f"  speculative replaced by "
+                                          f"{extra[0][0]} t="
+                                          f"{time.time() - t0:.1f}s")
                         if other_handle is not None:
                             res = poll_race(other_handle, timeout=0.25)
                             if res is not None:
@@ -1315,8 +1352,27 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                                         best_n, best_info = best_n + 1, info
                                         won = True
                                 break
-                        if spec_handle is None and other_handle is None:
+                        if repl_handle is not None:
+                            res = poll_race(repl_handle, timeout=0.0)
+                            if res is not None:
+                                info, xmax, dt, label = res
+                                repl_handle = None
+                                if info:
+                                    ok, min_gap, msg = verify_info(
+                                        data, info)
+                                    if ok:
+                                        if verbose:
+                                            print(f"  band race fit "
+                                                  f"{label}: n={best_n + 1} "
+                                                  f"min_gap={min_gap:.4f}")
+                                        best_n, best_info = best_n + 1, info
+                                        won = True
+                                        break
+                        if (spec_handle is None and other_handle is None
+                                and repl_handle is None):
                             break
+                    if repl_handle is not None:
+                        kill_race(repl_handle)
                     if other_handle is not None:
                         kill_race(other_handle)
                     spec_kill('band stage done')

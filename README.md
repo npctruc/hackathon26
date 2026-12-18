@@ -142,6 +142,14 @@ budget 100,8 s thay cửa sổ race 91,4 s cho trajectory fit 95,9 s.
 Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59% (set_000350)** tới khi
 đo máy 8 nhân thật. Chi tiết: `docs/benchmark-v17.md`.
 
+**v18 (adaptive kill speculative, máy >= 8 nhân):** probe defX1.03 K+1
+band còn lại (007/003/450/850/950) 0/5 fit, excess @60 s >= 136,87 mm
+hoặc không nghiệm hoàn chỉnh, trong khi set_000100 excess @60 s
+81,86 mm — worker nền nay bị kill 65 s sau spawn nếu excess > 110 mm
+hoặc chưa có nghiệm hoàn chỉnh, core trả cho spec band tiếp theo.
+Bảng chưa đổi **354 bộ, TB 79,26%, min 74,59% (set_000350)**.
+Chi tiết: `docs/benchmark-v18.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -180,6 +188,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v18.md benchmark/cơ chế v18 (adaptive kill speculative, máy >= 8 nhân)
 docs/benchmark-v17.md benchmark/cơ chế v17 (speculative defX1.03, máy >= 8 nhân)
 docs/benchmark-v16.md benchmark/cơ chế v16 (band 75-78%, máy >= 8 nhân)
 docs/benchmark-v15.md benchmark v15 trên 20 file chuẩn (354 bộ)

@@ -316,13 +316,16 @@ def ps_attempt(data, k_sets, time_budget, safe=1.03, scheme='default',
     return info, xmax, elapsed
 
 
-def _race_worker(data, k_sets, time_budget, safe, spec, queue):
+def _race_worker(data, k_sets, time_budget, safe, spec, queue,
+                 progress=False):
     # spec: (label, scheme, bin_len, axis, bin_wid)
     label, scheme, bin_len, axis, bin_wid = spec
     try:
         info, xmax, dt = ps_attempt(data, k_sets, time_budget, safe=safe,
                                     scheme=scheme, bin_len=bin_len,
-                                    axis=axis, bin_wid=bin_wid)
+                                    axis=axis, bin_wid=bin_wid,
+                                    progress_queue=queue if progress
+                                    else None)
         queue.put((label, info, xmax, dt))
     except Exception:  # worker must never hang the race
         queue.put((label, None, None, 0.0))
@@ -507,7 +510,8 @@ def ps_attempt_checked(data, k_sets, time_budget, safe=1.03,
 
 
 # --- v17: async race handles (speculative early-start) ---
-def start_race_workers(data, k_sets, time_budget, safe, specs):
+def start_race_workers(data, k_sets, time_budget, safe, specs,
+                       progress=False):
     """Spawn race workers without blocking; returns handle or None."""
     import multiprocessing as mp
     specs = [(sc, sc, None, 'x', None) if isinstance(sc, str) else sc
@@ -518,7 +522,8 @@ def start_race_workers(data, k_sets, time_budget, safe, specs):
         ctx = mp.get_context('spawn')
         queue = ctx.Queue()
         procs = [ctx.Process(target=_race_worker,
-                             args=(data, k_sets, time_budget, safe, sc, queue),
+                             args=(data, k_sets, time_budget, safe, sc,
+                                   queue, progress),
                              daemon=True)
                  for sc in specs]
         for pr in procs:
@@ -526,7 +531,7 @@ def start_race_workers(data, k_sets, time_budget, safe, specs):
     except Exception:
         return None
     return {'procs': procs, 'queue': queue, 'k': k_sets,
-            'finished': 0, 't0': time.time()}
+            'finished': 0, 't0': time.time(), 'best_xmax': None}
 
 
 def poll_race(handle, timeout=0.0):
@@ -543,8 +548,14 @@ def poll_race(handle, timeout=0.0):
         if wait < 0:
             return None
         try:
-            label, info, xmax, dt = handle['queue'].get(
-                timeout=max(0.01, wait))
+            msg = handle['queue'].get(timeout=max(0.01, wait))
+            if msg[0] == 'progress':
+                # Best complete xmax so far (v18 adaptive kill).
+                if (handle.get('best_xmax') is None
+                        or msg[1] < handle['best_xmax']):
+                    handle['best_xmax'] = msg[1]
+                continue
+            label, info, xmax, dt = msg
         except Exception:
             if all(not pr.is_alive() for pr in handle['procs']):
                 # Workers dead; one last non-blocking drain.
