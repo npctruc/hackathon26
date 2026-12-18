@@ -998,15 +998,18 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
 
     def attempt(k, budget, scheme='default', bin_len=None,
                 abort_after=None, abort_xmax=None,
-                abort_checkpoints=None, stall_abort=None):
+                abort_checkpoints=None, stall_abort=None,
+                stall_band=None, band_checkpoints=None):
         nonlocal best_n, best_info
         if k <= best_n or k > area_ub or budget <= 0:
             return False
-        if abort_checkpoints or stall_abort:
+        if abort_checkpoints or stall_abort or stall_band \
+                    or band_checkpoints:
             info, xmax, dt = ps_attempt_checked(
                 data, k, budget, safe=SAFE, scheme=scheme,
                 bin_len=bin_len, abort_checkpoints=abort_checkpoints,
-                stall_abort=stall_abort)
+                stall_abort=stall_abort, stall_band=stall_band,
+                band_checkpoints=band_checkpoints)
         else:
             info, xmax, dt = ps_attempt(data, k, budget, safe=SAFE,
                                         scheme=scheme, bin_len=bin_len,
@@ -1447,14 +1450,47 @@ def solve_file(input_path, time_limit=110, verbose=False, safe=1.03):
                     continue
                 if ps_deadline - time.time() <= 25 * scale:
                     break
-                # Stage 1.04: 150 fits ~67s; 550 stalls at excess
-                # 37mm from 13s (no improvement), stall abort routes
-                # it to 1.02 with time to spare.
+                # Stage 1.04: 150 fits (stage ~62s when measured
+                # 2026-12-18 v15; trajectory enters <=50mm excess
+                # only ~64s); 550 reaches excess 37.34mm at 36.3s
+                # then flatlines, so band-stall (20<excess<=50mm,
+                # 6s no improvement, stage <=45s) routes it to 1.02
+                # at ~42s instead of the 45s plain checkpoint,
+                # widening the 100.5s/110s margin. 150 is exempt
+                # via the 45s cap (excess 134.8mm at 35s).
+                # Reserve ~32s for the 1.02 fallback: at the reserve
+                # point a near-miss excess (15,60]mm aborts to 1.02,
+                # a far-but-dropping trajectory (>60mm, 150-like)
+                # keeps 1.04. Without this the slope checkpoints can
+                # burn the whole budget (550 e2e 2026-12-18: 1.04
+                # ran 64s, 1.02 never ran, K10 lost under load).
+                _rem104 = ps_deadline - time.time()
+                _band_cps = [
+                    (max(40 * scale, _rem104 - 32 * scale),
+                     data['L'] + 15, data['L'] + 60),
+                    (max(50 * scale, _rem104 - 20 * scale),
+                     data['L'] + 15, data['L'] + 60)]
                 if attempt(k, ps_deadline - time.time(),
                            scheme='default', bin_len=data['L'] * 1.04,
+                           band_checkpoints=_band_cps,
+                           # Slope-aware checkpoints: plain 45s
+                           # excess<=15 would kill 150-like on a
+                           # slower machine (excess 98mm at 45s
+                           # 2026-12-18 probe, still dropping
+                           # 49mm/20s); abort only if the drop
+                           # since from_s is also small (550-like
+                           # drops 18mm 25->45s, band-stall cuts
+                           # it earlier anyway).
                            abort_checkpoints=[
-                               (45 * scale, data['L'] + 15)],
-                           stall_abort=(data['L'] + 50, 15 * scale)):
+                               (45 * scale, data['L'] + 15,
+                                25 * scale, 30),
+                               (55 * scale, data['L'] + 15,
+                                35 * scale, 35),
+                               (70 * scale, data['L'] + 10,
+                                50 * scale, 35)],
+                           stall_abort=(data['L'] + 50, 15 * scale),
+                           stall_band=(data['L'] + 20, data['L'] + 50,
+                                       6 * scale, 45 * scale)):
                     continue
                 if ps_deadline - time.time() <= 15 * scale:
                     break

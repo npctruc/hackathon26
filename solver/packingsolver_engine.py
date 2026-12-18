@@ -413,9 +413,55 @@ def _checked_worker(data, k_sets, time_budget, safe, scheme, bin_len,
         queue.put(("done", None, None, 0.0))
 
 
+def stall_band_abort(best_xmax, elapsed, last_improve, stall_band):
+    """Band-stall decision (pure, unit-testable): abort when a
+    near-miss trajectory (xmax_lo < best <= xmax_hi) flatlines for
+    stall_s, but only early (elapsed <= until_s) so slow steady
+    trajectories entering the band late are exempt. See the
+    set_000550/set_000150 1.04L trajectories in ps_attempt_checked."""
+    if not stall_band or best_xmax is None:
+        return False
+    xmax_lo, xmax_hi, stall_s, until_s = stall_band
+    return (xmax_lo < best_xmax <= xmax_hi
+            and elapsed <= until_s
+            and elapsed - last_improve >= stall_s)
+
+
+def band_checkpoint_abort(best_xmax, cp):
+    """Band checkpoint (after_s, xmax_lo, xmax_hi): abort at after_s
+    only if best xmax is in (xmax_lo, xmax_hi] -- a near-miss
+    trajectory is routed to the fallback stage while reserve time
+    remains, a far-but-dropping trajectory (best > xmax_hi) keeps
+    the stage, and a near-fit (best <= xmax_lo) keeps it too."""
+    if best_xmax is None:
+        return True
+    return cp[1] < best_xmax <= cp[2]
+
+
+def checkpoint_abort(best_xmax, elapsed, history, cp):
+    """Checkpoint decision (pure, unit-testable). cp forms:
+    (after_s, xmax_max) plain; (after_s, xmax_max, from_s, drop)
+    slope-aware: abort only if best xmax also dropped by less than
+    `drop` mm since from_s (a fast trajectory above xmax_max is
+    kept). history is [(elapsed, best_xmax)] on each improvement."""
+    xmax_max = cp[1]
+    if best_xmax is not None and best_xmax <= xmax_max:
+        return False
+    if len(cp) >= 4 and best_xmax is not None:
+        from_s, min_drop = cp[2], cp[3]
+        base = None
+        for t_hist, x_hist in history:
+            if t_hist <= from_s:
+                base = x_hist
+        if base is not None and base - best_xmax >= min_drop:
+            return False  # fast trajectory: keep it
+    return True
+
+
 def ps_attempt_checked(data, k_sets, time_budget, safe=1.03,
                        scheme='default', bin_len=None,
-                       abort_checkpoints=None, stall_abort=None):
+                       abort_checkpoints=None, stall_abort=None,
+                       stall_band=None, band_checkpoints=None):
     """ps_attempt in a child process with parent-side checkpoint
     watchdog: new-solution callbacks can be far apart, so callback-only
     slope aborts fire too late (observed abort due 35s firing at 83.8s;
@@ -446,6 +492,7 @@ def ps_attempt_checked(data, k_sets, time_budget, safe=1.03,
         return ps_attempt(data, k_sets, time_budget, safe=safe,
                           scheme=scheme, bin_len=bin_len)
     checkpoints = sorted(abort_checkpoints or [], key=lambda c: c[0])
+    band_cps = sorted(band_checkpoints or [], key=lambda c: c[0])
     best_xmax = None
     history = []  # (elapsed, best_xmax) on each improvement
     last_improve = 0.0
@@ -463,26 +510,38 @@ def ps_attempt_checked(data, k_sets, time_budget, safe=1.03,
                 and elapsed - last_improve >= stall_abort[1]:
             result = (None, best_xmax, elapsed)
             break
+        # Band stall (xmax_lo, xmax_hi, stall_s, until_s): a trajectory
+        # that reaches near-miss excess early then flatlines is routed
+        # to the next stage instead of burning to the plain checkpoint
+        # (set_000550 at 1.04L: excess 37.34mm at 36.3s, no improvement
+        # after; plain checkpoint only aborts at 45s). The until_s cap
+        # exempts slow steady trajectories that enter the band late
+        # (set_000150 at 1.04L enters <=50mm only at ~64s and fits;
+        # its excess at 35s is still 134.8mm, so an early plain
+        # checkpoint would kill it). Measured 2026-12-18.
+        if stall_band_abort(best_xmax, elapsed, last_improve,
+                            stall_band):
+            result = (None, best_xmax, elapsed)
+            break
+        while band_cps and elapsed >= band_cps[0][0]:
+            cp = band_cps.pop(0)
+            if band_checkpoint_abort(best_xmax, cp):
+                result = (None, best_xmax, elapsed)
+                break
+        if result is not None:
+            break
         while checkpoints and elapsed >= checkpoints[0][0]:
             cp = checkpoints.pop(0)
-            xmax_max = cp[1]
-            if best_xmax is None or best_xmax > xmax_max:
-                if len(cp) >= 4 and best_xmax is not None:
-                    from_s, min_drop = cp[2], cp[3]
-                    base = None
-                    for t_hist, x_hist in history:
-                        if t_hist <= from_s:
-                            base = x_hist
-                    if base is not None and base - best_xmax >= min_drop:
-                        continue  # fast trajectory: keep it
+            if checkpoint_abort(best_xmax, elapsed, history, cp):
                 result = (None, best_xmax, elapsed)
                 break
         if result is not None:
             break
         timeout = 0.25
-        if checkpoints:
-            timeout = min(timeout,
-                          max(0.01, checkpoints[0][0] - elapsed))
+        for pending in (checkpoints, band_cps):
+            if pending:
+                timeout = min(timeout,
+                              max(0.01, pending[0][0] - elapsed))
         try:
             msg = queue.get(timeout=timeout)
         except Exception:

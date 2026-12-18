@@ -159,6 +159,16 @@ tổng hợp 10/10 + cổng cơ chế set_000007 n=14/76,15% giữ nguyên,
 checker độc lập errors=0. Bảng chưa đổi **354 bộ, TB 79,26%, min
 74,59% (set_000350)**. Chi tiết: `docs/benchmark-v19.md`.
 
+**v20 (band-stall + slope checkpoint stage 1,04L, solo):** stage
+1,04L abort sớm khi excess trong (20, 50] mm, stage <= 45 s và 6 s
+không cải thiện (set_000550 excess 37,34 mm @36,3 s rồi đứng yên,
+cắt ~42,3 s thay checkpoint 45 s, nới biên 100,5 s/110 s); checkpoint
+phẳng 45 s đổi slope-aware để không giết trajectory 150-like trên
+máy chậm (excess 98,05 mm @45 s nhưng drop 49 mm/20 s, vào band
+<=50 mm ở ~64 s). Unit test logic 17/17 trên quỹ đạo probe. Bảng chưa
+đổi **354 bộ, TB 79,26%, min 74,59% (set_000350)**. Chi tiết:
+`docs/benchmark-v20.md`.
+
 | file | n | tỉ lệ dùng vải | thời gian |
 |------|---:|---------------:|----------:|
 | set_000000 | **29** | 80,85% | ~97 s |
@@ -187,7 +197,7 @@ nên xếp ngang theo chiều dài vải hiệu quả nhất.
 
 ```
 solver/
-  solve.py     solver chính v19 hybrid (PackingSolver MIT + fallback tự viết)
+  solve.py     solver chính v20 hybrid (PackingSolver MIT + fallback tự viết)
   packingsolver_engine.py  tích hợp package chính thức packingsolver (MIT)
   checker.py   checker độc lập theo spec (cần Shapely)
   to_demo.py   chuyển output PDF-format sang định dạng nạp được của web demo
@@ -197,6 +207,7 @@ results/       output JSON đã kiểm chứng cho các file đã chạy
 web/index.html giao diện web minh họa (mở trực tiếp, nạp input + placement JSON,
                vẽ sơ đồ SVG, số liệu n/util/WA, bảng benchmark, tải SVG)
 docs/khai-bao-ai.md  bản nháp khai báo sử dụng AI + thư viện ngoài theo Điều 10 Thể lệ
+docs/benchmark-v20.md benchmark/cơ chế v20 (band-stall + slope checkpoint 1,04L, solo)
 docs/benchmark-v19.md benchmark/cơ chế v19 (async race + poll drain, máy >= 8 nhân)
 docs/benchmark-v18.md benchmark/cơ chế v18 (adaptive kill speculative, máy >= 8 nhân)
 docs/benchmark-v17.md benchmark/cơ chế v17 (speculative defX1.03, máy >= 8 nhân)
